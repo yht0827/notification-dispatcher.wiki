@@ -71,36 +71,16 @@ P50가 낮고 P99가 높은 경우 → 대부분 빠르지만 일부 요청이 �
 ## 4. DB - MySQL
 ![DB - MySQL](https://github.com/user-attachments/assets/c0567ec3-9bfc-4b1a-9716-338844d5f189)
 
-<table style="width:100%; font-size:14px;">
-  <tr>
-    <th style="width:18%;">패널</th>
-    <th style="width:32%;">지표</th>
-    <th style="width:30%;">설명</th>
-    <th style="width:20%;">주목 기준</th>
-  </tr>
-
-  <tr>
-    <td>MySQL Active Threads</td>
-    <td><code>mysql_global_status_threads_running</code></td>
-    <td>현재 실행 중인 쿼리 스레드 수</td>
-    <td>급증 시 DB 병목 신호</td>
-  </tr>
-
-  <tr>
-    <td>MySQL Query Rate</td>
-    <td><code>mysql_global_status_queries</code></td>
-    <td>초당 쿼리 수 (SELECT/INSERT/UPDATE)</td>
-    <td>TPS 대비 쿼리 비율 확인</td>
-  </tr>
-
-  <tr>
-    <td>HikariCP Active</td>
-    <td><code>hikaricp_connections_active</code></td>
-    <td>현재 사용 중인 커넥션 수</td>
-    <td>max 근접 시 대기 발생</td>
-  </tr>
-
-</table>
+| 패널 | 지표 | 설명 | 주목 기준 | 
+|------|------|------|-----------| 
+| MySQL Active Threads | mysql_global_status_threads_running | 현재 실행 중인 쿼리 스레드 수 | 급증 시 DB 병목 신호 |
+| MySQL Query Rate | mysql_global_status_queries | 초당 쿼리 수 (SELECT/INSERT/UPDATE) | TPS 대비 쿼리 비율 확인 |
+| HikariCP Connection Pool | hikaricp_connections_active | 현재 사용 중인 커넥션 수 | max에 근접하면 대기 발생 | | 
+| hikaricp_connections_idle | 유휴 커넥션 수 | 0에 가까우면 풀 부족 | | 
+| hikaricp_connections_pending | 커넥션 대기 중인 요청 수 | **0 초과 시 풀 병목** | 
+| DB Connection Acquire Time | hikaricp_connections_acquire_seconds | 커넥션 획득 대기 시간 | 높을수록 pool size 부족 |
+| MySQL InnoDB Row Lock Wait | mysql_info_schema_innodb_metrics_lock_row_lock_waits_total | Row Lock 평균 대기 시간 | 높으면 트랜잭션 경합 | 
+| MySQL Buffer Pool | mysql_global_status_innodb_buffer_pool_reads | InnoDB 버퍼 풀 히트율 | 히트율 낮으면 디스크 I/O 증가 |
 
 ### HikariCP 상태 해석
 
