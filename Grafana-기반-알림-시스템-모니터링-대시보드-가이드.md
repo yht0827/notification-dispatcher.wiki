@@ -6,7 +6,7 @@
 5. Redis - Streams & Memory
 
 ## 1. Application - CPU / Memory
-![Application - CPU / Memory](https://github.com/user-attachments/assets/d205be7b-2a1f-4418-a843-e25f29c80f3d)
+![Application - CPU / Memory](https://github.com/user-attachments/assets/afe55643-3a62-4cf4-b600-90ce51091052)
 
 | 패널 | 지표 | 설명 | 주목 기준 |
 |------|------|------|-----------|
