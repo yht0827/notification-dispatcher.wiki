@@ -31,7 +31,7 @@ median 낮음 + p(99) 높음 = 커넥션 풀 고갈로 인한 tail latency
 - LAG 수렴 시간이 모두 700초 내외로 큰 차이 없음
 - Outbox batch-size를 늘려도 Consumer 처리 속도가 병목이므로 LAG 수렴 시간 차이 미미
 - HTTP 성능 기준으로 batch-size 200이 최적
-
+![image.png](attachment:fad1eee8-ac0d-4228-ad54-743aca8a290c:image.png)
 
 ## Consumer batch-size 비교 (VU 50, pool 50, sleep 1s)
 
