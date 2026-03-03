@@ -8,7 +8,7 @@ pool size | TPS | avg | median | p(95) | p(99) | 에러율 | 결과
 50 | 46/s | 59ms | 51ms | 108ms | 434ms | 0% | ✅
 
 
-<p>> Consumer batch-size 10에서 HTTP 지표와 LAG 수렴 시간이 가장 균형 있게 나왔다.</p>
+<p>> Consumer batch-size 10에서 HTTP 지표와 LAG 수렴 시간이 가장 균형 있게 나옴 </p>
 <h3>정리</h3>
 <ul>
 <li><p>batch-size 5는 LAG는 빨리 털리지만, p(99)가 3초대로 올라가면서 HTTP 쪽이 너무 느려진다.</p>
@@ -28,7 +28,7 @@ pool size | TPS | avg | median | p(95) | p(99) | 에러율 | 결과
 50 | 46/s | 59ms | 51ms | 108ms | 434ms | 0% | ✅
 
 
-<p>> Consumer batch-size 10에서 HTTP 지표와 LAG 수렴 시간이 가장 균형 있게 나왔다.</p>
+<p>> Consumer batch-size 10에서 HTTP 지표와 LAG 수렴 시간이 가장 균형 있게 나옴 </p>
 <h3>정리</h3>
 <ul>
 <li><p>batch-size 5는 LAG는 빨리 털리지만, p(99)가 3초대로 올라가면서 HTTP 쪽이 너무 느려진다.</p>
