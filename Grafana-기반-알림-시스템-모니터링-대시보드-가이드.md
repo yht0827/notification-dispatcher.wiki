@@ -1,11 +1,12 @@
 ## 대시보드 구성
-1. Application - CPU / Memory / GC
-2. Application - HTTP 응답시간
-3. DB - MySQL
-4. Redis - Streams & Memory
+1. Application - CPU / Memory 
+2. Application - GC
+3. Application - HTTP 응답시간
+4. DB - MySQL
+5. Redis - Streams & Memory
 
-## 1. Application - CPU / Memory / GC
-![Application - CPU / Memory](https://github.com/user-attachments/assets/c8522cbc-253d-42c5-8cde-5bfa00991617)
+## 1. Application - CPU / Memory
+![Application - CPU / Memory](https://github.com/user-attachments/assets/d205be7b-2a1f-4418-a843-e25f29c80f3d)
 
 | 패널 | 지표 | 설명 | 주목 기준 |
 |------|------|------|-----------|
@@ -14,13 +15,18 @@
 | JVM Memory (Heap) | `jvm_memory_used_bytes` | 현재 Heap 사용량 | Max에 근접하면 GC 빈발 |
 | | `jvm_memory_committed_bytes` | JVM이 OS에 확보한 Heap 크기 | Used와의 차이가 여유 공간 |
 | | `jvm_memory_max_bytes` | Heap 최대 크기 (-Xmx) | 기준선으로 활용 |
+
+## 2. Application - GC
+![Application - GC](https://github.com/user-attachments/assets/d205be7b-2a1f-4418-a843-e25f29c80f3d)
+
+| 패널 | 지표 | 설명 | 주목 기준 |
+|------|------|------|-----------|
 | Full GC Count | `jvm_gc_pause_seconds_count` (major) | 누적 Full GC 횟수 | 부하 중 증가하면 메모리 압박 신호 |
 | Minor GC Count | `jvm_gc_pause_seconds_count` (minor) | 누적 Minor GC 횟수 | 빈도가 너무 높으면 객체 생성 과다 |
 | GC Max Pause Time | `jvm_gc_pause_seconds_max` | GC로 인한 최대 STW(Stop-The-World) 시간 | 수백ms 이상이면 응답 지연 원인 |
 | Live Data Size (Old Gen) | `jvm_gc_live_data_size_bytes` | Old Gen에 살아있는 객체 크기 | 지속 증가하면 메모리 누수 의심 |
 | GC Count Rate | `rate(jvm_gc_pause_seconds_count)` | 분당 GC 발생 횟수 | 급증 시 메모리 부족 신호 |
 | GC Pause Duration | `jvm_gc_pause_seconds_sum` | GC pause 시간 누적 분포 | p99 pause > 500ms면 응답시간 영향 |
-
 ### GC 용어 설명
 
 | 용어 | 설명 |
@@ -30,7 +36,7 @@
 | STW (Stop-The-World) | GC 실행 중 모든 애플리케이션 스레드 정지 구간 |
 | Old Gen | 오래된 객체가 이동하는 영역. Full GC 대상 |
 
-## 2. Application - HTTP 응답시간
+## 3. Application - HTTP 응답시간
 ![Application - HTTP 응답시간](https://github.com/user-attachments/assets/e3deb831-9474-452b-9780-fafe88b7f916)
 ### Stat 패널 (현재값 요약)
 
@@ -62,7 +68,7 @@ P50가 낮고 P99가 높은 경우 → 대부분 빠르지만 일부 요청이 �
 ```
 
 
-## 3. DB - MySQL
+## 4. DB - MySQL
 ![DB - MySQL](https://github.com/user-attachments/assets/c0567ec3-9bfc-4b1a-9716-338844d5f189)
 | 패널 | 지표 | 설명 | 주목 기준 |
 |------|------|------|-----------|
@@ -86,7 +92,7 @@ Pending > 0 → pool size 증가 고려
 Active ≈ max-pool-size → 커넥션 포화 상태
 ```
 
-## 4. Redis - Streams & Memory
+## 5. Redis - Streams & Memory
 ![Redis - Streams & Memory](https://github.com/user-attachments/assets/719e7cbb-affb-46b9-85a3-c9ad82b1d8c9)
 | 패널 | 지표 | 설명 | 주목 기준 |
 |------|------|------|-----------|
