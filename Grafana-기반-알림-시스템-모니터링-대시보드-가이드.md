@@ -1,5 +1,3 @@
-# Grafana 대시보드 지표 가이드
-
 ## 대시보드 구성
 1. Application - CPU / Memory / GC
 2. Application - HTTP 응답시간
