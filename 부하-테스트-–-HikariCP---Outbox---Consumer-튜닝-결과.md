@@ -1,3 +1,25 @@
+# 부하 테스트 결과 보고서
+
+## 테스트 환경
+
+| 항목 | 내용 |
+|------|------|
+| **머신** | MacBook Pro (Apple M1 Pro) |
+| **CPU** | 8 Physical / 8 Logical Cores |
+| **메모리** | 16 GB |
+| **OS** | macOS 26.3 |
+| **JVM** | OpenJDK 21 (Virtual Thread 지원) |
+| **실행 방식** | 로컬 단일 머신 (k6 + Spring Boot + MySQL + Redis 동시 실행) |
+| **컨테이너** | Docker (MySQL, Redis, Mock API 서버) |
+| **부하 도구** | k6 |
+| **테스트 대상** | `POST /api/v1/notifications` |
+| **임계값** | p(95) < 1000ms, p(99) < 2000ms, 에러율 < 5% |
+
+> **주의**: k6, 앱, DB, Redis가 동일 머신에서 실행되므로 자원 경합이 발생합니다. 분리된 서버 환경에서는 더 높은 성능이 기대됩니다.
+
+---
+
+
 ## HikariCP Pool Size 비교 (가상스레드 ON, VU 50, sleep 1s)
 
 | pool size | TPS | avg | median | p(95) | p(99) | 에러율 | 결과 |
