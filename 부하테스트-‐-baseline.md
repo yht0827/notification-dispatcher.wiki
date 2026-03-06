@@ -35,8 +35,6 @@
 
 ## 권장 시작값
 
-기준 시작값:
-
 | 영역 | 값 |
 |------|----|
 | App VT | `spring.threads.virtual.enabled=true` |
