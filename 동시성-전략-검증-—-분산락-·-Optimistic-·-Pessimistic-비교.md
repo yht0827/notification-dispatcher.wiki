@@ -15,7 +15,8 @@
 | **분산락 + optimistic** | **수렴함** | **가능** | **same-key 1회 전송 확인** | **높음** | **현재 기준선** |
 | pessimistic | 수렴함 | 가능 | 3회 전송 / 3건 완료 | 조건부 | 대안 후보 |
 
-optimistic only는 정합성은 맞추지만 side-effect 중복 방지에는 부족하다. 분산락 + optimistic이 현재 분산 구조와 가장 잘 맞는다. pessimistic은 DB 중심 환경에서 유효하나, 기본값으로 채택할 만큼의 운영 이점은 아직 확인하지 않았다.
+- **optimistic only**는 정합성은 맞추지만 side-effect 중복 방지에는 부족하다. 분산락 + optimistic이 현재 분산 구조와 가장 잘 맞는다. 
+- pessimistic은 DB 중심 환경에서 유효하나, 기본값으로 채택할 만큼의 운영 이점은 아직 확인하지 않았다.
 
 ## 3. 테스트 환경
 
@@ -29,7 +30,10 @@ optimistic only는 정합성은 맞추지만 side-effect 중복 방지에는 부
 
 ## 4. 용어
 
-**Hot-key:** 동시 요청이 특정 키 하나에 집중되는 상황. 이 문서에서는 같은 `notificationId`에 여러 처리 시도가 몰리는 경우를 뜻한다. 예를 들어 "8 attempts / 3 unique notification"이면 총 시도는 8번이지만 고유 알림은 3개뿐이라 일부 알림에 요청이 집중된 상태다. Hot-key 시나리오에서는 lock 충돌 · optimistic lock 실패 · DB wait · 외부 전송 중복이 급격히 커지므로, 동시성 전략의 실제 한계를 관찰하기 좋다.
+**Hot-key**: 동시 요청이 특정 키 하나에 과도하게 집중되는 상황. 
+- Ex) "8 attempts / 3 unique notification"이면 총 시도는 8번이지만 고유 알림은 3개뿐이라, 일부 알림에 요청이 쏠려 있는 상태다.
+
+Hot-key 시나리오에서는 lock 충돌, optimistic lock 실패, DB wait, 외부 전송 중복이 한꺼번에 튀어나오기 때문에, 동시성 전략이 실제로 어디에서 한계를 보이는지 관찰하기에 좋다.
 
 ## 5. 검증 범위
 
@@ -46,7 +50,7 @@ optimistic only는 정합성은 맞추지만 side-effect 중복 방지에는 부
 
 | 항목 | 결과 |
 |---|---|
-| 동시 dispatch 결과 | 성공 1, `ObjectOptimisticLockingFailureException` 1 |
+| 동시 `dispatch` 결과 | `성공 1`, `ObjectOptimisticLockingFailureException 1` |
 | 최종 DB 상태 | SENT 1건 |
 | 외부 전송 호출 수 | **2회** |
 
@@ -78,15 +82,6 @@ optimistic only는 정합성은 맞추지만 side-effect 중복 방지에는 부
 |---|---|---:|---|
 | optimistic | 성공 3, OptimisticLock 실패 5 | **8회** | SENT 3건 |
 | pessimistic | 성공 8, 예외 0 | **3회** | SENT 3건 |
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e67e22'}}}}%%
-xychart-beta
-    title "Hot-key 외부 전송 호출 수"
-    x-axis ["optimistic", "pessimistic"]
-    y-axis "send count" 0 --> 9
-    bar [8, 3]
-```
 
 **해석:** hot-key에서 optimistic only는 시도 수만큼 외부 전송이 발생해 중복 비용이 급격히 커진다. pessimistic은 고유 notification 수만큼만 전송해 side-effect 억제가 명확하다. 다만 운영 기본값을 정할 때는 DB 락 비용보다 현재 분산 구조 적합성을 더 우선해서 판단해야 한다.
 
