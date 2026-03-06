@@ -13,7 +13,7 @@ Feign `read-timeout` 값을 800 ms – 5 000 ms 범위에서 변경하며, 처�
 
 | 항목 | 값 |
 |---|---|
-| 머신 | MacBookPro18,3 — Apple M1 Pro · 16 GB |
+| 머신 | Apple M1 Pro · 16 GB |
 | OS | macOS 26.3 |
 | JDK | OpenJDK Corretto 25.0.1 LTS |
 | Docker | 28.5.2 · Compose v2.40.3 |
