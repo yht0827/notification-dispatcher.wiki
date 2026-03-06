@@ -23,8 +23,8 @@ rabbitmq:
 
 | 항목 | 값 |
 |---|---|
-| 머신 | MacBookPro18,3 — Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 (25D125) |
+| 머신 | Apple M1 Pro (8P / 8L) · 16 GB |
+| OS | macOS 26.3 |
 | JDK | OpenJDK Corretto 25.0.1 LTS |
 | Docker | 28.5.2 · Compose v2.40.3 |
 | 실행 구성 | 로컬 단일 머신 (k6 · app · mock · MySQL · Redis · RabbitMQ · Prometheus · Grafana) |
