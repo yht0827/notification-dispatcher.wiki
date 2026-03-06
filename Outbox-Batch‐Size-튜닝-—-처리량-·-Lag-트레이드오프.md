@@ -62,9 +62,9 @@ xychart-beta
 
 **400 (DB 경합 지배):** p95는 가장 낮지만 p99가 1 086 ms로 치솟고 lag가 66 498건으로 최악이다. 큰 batch가 항상 유리하지 않다는 신호로 봐야 하며, 구체적으로 세 가지가 겹친다.
 
-- batch가 클수록 한 번의 DB write 트랜잭션이 길어져 lock 보유 시간이 증가한다
-- 그 사이 다른 thread가 대기하면서 tail latency가 급등한다
-- poll 1회가 오래 걸리면 다음 poll 시작도 늦어져 WORK queue에 메시지가 더 쌓인다
+- batch가 클수록 한 번의 DB write 트랜잭션이 길어져 lock 보유 시간이 증가한다.
+- 그 사이 다른 thread가 대기하면서 tail latency가 급등한다.
+- poll 1회가 오래 걸리면 다음 poll 시작도 늦어져 WORK queue에 메시지가 더 쌓인다.
 
 즉 400은 polling overhead는 줄이지만, DB 경합과 긴 처리 주기로 인해 시스템 전체 흐름이 오히려 무거워진 것이다.
 
