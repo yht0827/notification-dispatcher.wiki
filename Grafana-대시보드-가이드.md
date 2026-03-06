@@ -43,6 +43,7 @@
 ## 5. 패널별 해석
 
 ### 5.1 Application — CPU / Memory
+<img width="1587" height="341" alt="스크린샷 2026-03-06 17 50 10" src="https://github.com/user-attachments/assets/2f46b500-da8f-4c83-8407-36725509ddf2" />
 
 | 패널 | 지표 | 의미 |
 |---|---|---|
@@ -57,6 +58,7 @@
 - system CPU만 높고 process CPU가 낮으면 → DB · 모니터링 등 다른 컨테이너 영향을 함께 확인
 
 ### 5.2 Application — GC
+<img width="1577" height="489" alt="스크린샷 2026-03-06 17 50 22" src="https://github.com/user-attachments/assets/5fa323f4-7b76-4e1b-b240-0e6924b9ac3b" />
 
 | 패널 | 지표 | 의미 |
 |---|---|---|
@@ -70,6 +72,7 @@
 - 현재 실험에서는 GC보다 DB · Queue가 먼저 병목으로 잡히는 편이다
 
 ### 5.3 Application — HTTP 응답시간
+<img width="1582" height="797" alt="스크린샷 2026-03-06 17 50 36" src="https://github.com/user-attachments/assets/55f1eedd-1f25-4bce-a61e-20794d1a88bd" />
 
 | 패널 | 지표 | 의미 |
 |---|---|---|
@@ -85,6 +88,8 @@
 - TPS가 같아도 p99가 나쁘면 채택 보류
 
 ### 5.4 DB — MySQL
+<img width="1589" height="940" alt="스크린샷 2026-03-06 17 50 52" src="https://github.com/user-attachments/assets/5e0f6797-3413-467f-bd00-55fdd901e547" />
+<img width="1573" height="294" alt="스크린샷 2026-03-06 17 51 05" src="https://github.com/user-attachments/assets/3d99acc8-db9a-4fe4-aaf3-b925dd9e7409" />
 
 | 패널 | 지표 | 의미 |
 |---|---|---|
@@ -109,6 +114,7 @@
 | 750 – 800 % | 포화에 가까움 |
 
 ### 5.5 Messaging — RabbitMQ & Redis
+<img width="1584" height="646" alt="스크린샷 2026-03-06 17 51 10" src="https://github.com/user-attachments/assets/d03c7223-2906-4e22-a92f-6b89b561a438" />
 
 | 패널 | 지표 | 의미 |
 |---|---|---|
@@ -123,34 +129,3 @@
 - Unacked 증가 → 소비 지연 또는 ACK 문제
 - WAIT 증가 → retry 정책 과도 가능성
 - DLQ > 0 → 복구 실패 메시지 존재
-
-## 6. 실험 유형별 주요 관찰 지표
-
-### 6.1 VT / Thread Model 비교
-
-| 관찰 지표 |
-|---|
-| TPS · p95 · p99 |
-| HikariCP pending |
-| MySQL Active Threads · MySQL Container CPU |
-| WORK / WAIT / DLQ |
-
-판정: VT는 TPS만 보면 안 되고 DB와 backlog까지 함께 봐야 한다. 현재 기준 운영값은 all-VT.
-
-### 6.2 HikariCP pool-size 튜닝
-
-| 관찰 지표 |
-|---|
-| TPS · p95 · p99 |
-| HikariCP pending |
-| MySQL Container CPU · Threads_running |
-
-판정: pending이 0으로 수렴한 뒤 TPS 증가가 멈추는 지점을 knee point로 본다. 현재 기준 운영 후보는 30.
-
-### 6.3 Rabbit Consumer 튜닝
-
-| 관찰 지표 |
-|---|
-| WORK ready · Unacked |
-| DB write TPS |
-| MySQL Container CPU |
