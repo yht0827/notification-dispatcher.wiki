@@ -15,8 +15,8 @@ Outbox 폴링의 `batch-size`를 50 → 100 → 200 → 400으로 변경하며 A
 
 | 항목 | 값 |
 |---|---|
-| 머신 | MacBookPro18,3 — Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 (25D125) |
+| 머신 | Apple M1 Pro (8P / 8L) · 16 GB |
+| OS | macOS 26.3 |
 | JDK | OpenJDK Corretto 25.0.1 LTS |
 | Docker | 28.5.2 · Compose v2.40.3 |
 | 실행 구성 | 로컬 단일 머신 |
@@ -31,7 +31,7 @@ Outbox 폴링의 `batch-size`를 50 → 100 → 200 → 400으로 변경하며 A
 | 초기화 | 매 run 전 WORK · WAIT · DLQ purge + outbox · notification · notification_group truncate |
 | 사전 검증 | queue-before = 0, db-before = 0 확인 |
 
-## 5. 1차 Screening (run 1회)
+## 5. 1차 Screening
 
 | batch | API TPS | Consumer msg/s | Avg | p95 | p99 | Error Rate | Lag (after) | DB write TPS | 판정 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -47,8 +47,6 @@ Outbox 폴링의 `batch-size`를 50 → 100 → 200 → 400으로 변경하며 A
 **100 → 200:** TPS가 오히려 하락하고 lag가 33 % 증가한다. Batch를 키운 만큼 한 번의 DB write가 무거워져 전체 처리 효율이 떨어진다.
 
 **400:** p95는 가장 낮지만 p99가 1 086 ms로 치솟고 lag가 66 498건으로 최악이다. 대량 batch write가 간헐적으로 DB lock을 유발하며 tail latency를 끌어올린 것으로 보인다.
-
-전 케이스 error rate = 0.00 %, k6Exit = 0.
 
 ## 6. Shortlist 재검증 — 100 vs 200 (run 3회 중앙값)
 
