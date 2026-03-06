@@ -43,7 +43,7 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
 | pool-size 후보 | 20 vs 30 |
 | 추가 측정 | DB Container CPU |
 
-## 5. 1차 Full Matrix 결과
+## 5. Full Matrix 결과
 
 VU 20, run 3회 중앙값 기준.
 
