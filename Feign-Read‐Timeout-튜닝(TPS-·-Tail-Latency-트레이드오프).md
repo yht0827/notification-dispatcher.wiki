@@ -30,7 +30,7 @@ Feign `read-timeout` 값을 800 ms – 5 000 ms 범위에서 변경하며, 처�
 | 초기화 | 매 run 전 queue purge + DB truncate |
 | timeout 후보 | 800 · 1000 · 1500 · 2000 · 3000 · 5000 ms |
 
-## 5. 1차 Screening — Random Delay (300 – 2 500 ms)
+## 5. 1차 Screening — Random Delay (300 – 2500 ms)
 
 | timeout | TPS | p95 | p99 | p99.9 | WAIT ready | 판정 |
 |---:|---:|---:|---:|---:|---:|---|
