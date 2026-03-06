@@ -63,6 +63,34 @@ VU 20, run 3회 중앙값 기준.
 
 **50 · 80:** 풀을 더 키워도 성능이 좋아지지 않고 오히려 tail latency가 다시 악화된다. App 로그에 `Deadlock found when trying to get lock`이 반복 출현했으며, 단순 풀 확장보다 DB write pattern과 lock contention 분석이 더 우선임을 보여준다.
 
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#3498db'}}}}%%
+xychart-beta
+    title "pool-size vs TPS"
+    x-axis ["10", "20", "30", "50", "80"]
+    y-axis "TPS" 18 --> 24
+    line [19.958, 22.869, 22.838, 21.765, 20.522]
+```
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e67e22'}}}}%%
+xychart-beta
+    title "pool-size vs p99 latency"
+    x-axis ["10", "20", "30", "50", "80"]
+    y-axis "p99 (ms)" 900 --> 2000
+    line [1877.2, 1219.7, 1084.5, 1844.6, 1772.9]
+```
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#9b59b6'}}}}%%
+xychart-beta
+    title "pool-size vs Hikari pending avg"
+    x-axis ["10", "20", "30", "50", "80"]
+    y-axis "pending" 0 --> 13
+    line [11.54, 4.15, 0.00, 0.00, 0.00]
+```
+
 ## 6. Knee Point 판정
 
 판정 기준 세 가지를 모두 만족하는 지점을 knee point로 본다.
