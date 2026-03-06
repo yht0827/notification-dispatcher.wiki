@@ -41,24 +41,6 @@ Feign `read-timeout` 값을 800 ms – 5 000 ms 범위에서 변경하며, 처�
 | 3000 | 21.51 | 690.9 ms | 883.8 ms | 1223.2 ms | 0 | 중간 → **제외** |
 | **5000** | **22.33** | **674.0 ms** | **727.8 ms** | **771.9 ms** | **0** |  **tail 안정 → shortlist** |
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e74c3c,#e67e22,#f1c40f,#95a5a6,#95a5a6,#2ecc71'}}}}%%
-xychart-beta
-    title "Random delay — TPS by read-timeout"
-    x-axis ["800ms", "1000ms", "1500ms", "2000ms", "3000ms", "5000ms"]
-    y-axis "TPS" 19 --> 26
-    bar [21.291, 22.027, 24.539, 21.488, 21.506, 22.332]
-```
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#95a5a6,#95a5a6,#f39c12,#e74c3c,#f1c40f,#2ecc71'}}}}%%
-xychart-beta
-    title "Random delay — p99 latency by read-timeout"
-    x-axis ["800ms", "1000ms", "1500ms", "2000ms", "3000ms", "5000ms"]
-    y-axis "p99 (ms)" 0 --> 1700
-    bar [791.2, 748.4, 1024.4, 1582.2, 883.8, 727.8]
-```
-
 **해석:**
 
 **800 · 1000 ms:** timeout이 다운스트림 지연 범위(최대 2500 ms)보다 짧아 정상 응답도 잘리며, retry가 발생해 WAIT backlog가 쌓인다.
