@@ -57,6 +57,15 @@ rabbitmq:
 | **p99** | 1,695.3 ms | 779.2 ms | **−54.0 %** |
 | **p99.9** | 2,045.6 ms | 911.2 ms | **−55.5 %** |
 
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e74c3c,#2ecc71'}}}}%%
+xychart-beta
+    title "VU15 — latency: Platform vs Virtual Thread"
+    x-axis ["p95", "p99", "p99.9"]
+    y-axis "ms" 0 --> 2200
+    bar [715.8, 1695.3, 2045.6]
+    bar [679.6, 779.2, 911.2]
+```
 ### 6.2 VU 20
 
 | 지표 | Platform Thread | Virtual Thread | 변화 |
@@ -65,6 +74,16 @@ rabbitmq:
 | **p95** | 1,373.4 ms | 1,089.9 ms | −20.6 % |
 | **p99** | 1,630.8 ms | 1,532.4 ms | −6.0 % |
 | **p99.9** | 1,968.0 ms | 1,700.1 ms | −13.6 % |
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e74c3c,#2ecc71'}}}}%%
+xychart-beta
+    title "VU20 — latency: Platform vs Virtual Thread"
+    x-axis ["p95", "p99", "p99.9"]
+    y-axis "ms" 0 --> 2200
+    bar [1373.4, 1630.8, 1968.0]
+    bar [1089.9, 1532.4, 1700.1]
+```
 
 ## 7. 해석
 
