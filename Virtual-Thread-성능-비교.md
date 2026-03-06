@@ -6,8 +6,20 @@ RabbitMQ 리스너의 executor를 **platform thread**(기존 OS 스레드)에서
 rabbitmq:
   listener-virtual-threads: true   # on / off 전환
 ```
+## 2. Virtual Thread 전환 배경
 
-## 2. 테스트 환경
+알림 발송 파이프라인에서 RabbitMQ 리스너는 메시지를 소비한 뒤 외부 API를 호출한다. 이 구간은 CPU 연산보다 네트워크 호출 대기 시간이 압도적으로 큰, 전형적인 I/O-bound 워크로드다. Virtual thread를 도입한 이유는 세 가지다.
+
+**1. 순서 보장이 불필요하다.** 알림 메시지는 서로 독립적이며, 처리 순서가 결과에 영향을 주지 않는다. 리스너 스레드를 늘리거나 비동기 방식으로 전환하더라도 정합성 문제가 발생하지 않는다.
+
+**2. Blocking I/O가 지배적인 워크로드다.** 외부 API 호출 지연이 300 – 2 500 ms 수준으로, 한 메시지당 CPU가 실제로 일하는 시간보다 I/O 대기 시간이 훨씬 길다. Platform thread는 이 대기 동안 OS 스레드를 계속 점유하지만, virtual thread는 blocking 시점에 carrier thread를 반납하므로 같은 수의 OS 스레드로 더 많은 동시 요청을 소화할 수 있다.
+
+**3. 스레드 풀 포화를 늦출 수 있다.** Platform thread 모델에서는 동시 소비자 수가 OS 스레드 풀 크기에 제한되어, 부하가 증가하면 대기열이 빠르게 쌓인다. Virtual thread는 매우 저렴한 비용으로 대량 생성이 가능하므로 동시 처리 한계를 높이고, 대기열이 유발하는 tail latency를 완화할 수 있다.
+
+요약하면, 순서 보장이 필요 없는 알림 처리 구간을 virtual thread 기반으로 전환해 blocking I/O 대기 중의 OS 스레드 점유를 줄이고, 처리량과 tail latency를 함께 개선하고자 한다.
+
+
+## 3. 테스트 환경
 
 | 항목 | 값 |
 |---|---|
@@ -17,7 +29,7 @@ rabbitmq:
 | Docker | 28.5.2 · Compose v2.40.3 |
 | 실행 구성 | 로컬 단일 머신 (k6 · app · mock · MySQL · Redis · RabbitMQ · Prometheus · Grafana) |
 
-## 3. 테스트 조건
+## 4. 테스트 조건
 
 | 파라미터 | 값 |
 |---|---|
@@ -27,16 +39,16 @@ rabbitmq:
 | Warm-up | 20 s |
 | Measurement | 60 s |
 
-## 4. 용어 정리
+## 5. 용어 정리
 
 | 용어 | 설명 |
 |---|---|
 | Platform Thread | OS 스레드와 1:1 매핑되는 기존 자바 스레드 |
 | Virtual Thread | JVM이 스케줄링하는 경량 스레드. Blocking I/O 구간이 많을수록 이점이 커진다. |
 
-## 5. 결과
+## 6. 결과
 
-### 5.1 VU 15
+### 6.1 VU 15
 
 | 지표 | Platform Thread | Virtual Thread | 변화 |
 |---|---:|---:|---|
@@ -45,7 +57,7 @@ rabbitmq:
 | **p99** | 1 695.3 ms | 779.2 ms | **−54.0 %** |
 | **p99.9** | 2 045.6 ms | 911.2 ms | **−55.5 %** |
 
-### 5.2 VU 20
+### 6.2 VU 20
 
 | 지표 | Platform Thread | Virtual Thread | 변화 |
 |---|---:|---:|---|
@@ -54,7 +66,7 @@ rabbitmq:
 | **p99** | 1 630.8 ms | 1 532.4 ms | −6.0 % |
 | **p99.9** | 1 968.0 ms | 1 700.1 ms | −13.6 % |
 
-## 6. 해석
+## 7. 해석
 
 **TPS(처리량):** 두 시나리오 모두 virtual thread 쪽이 높다. VU가 늘어날수록 격차가 벌어지는데(5 % → 11 %), 동시 요청이 많아질수록 platform thread 풀의 포화가 먼저 발생하기 때문으로 보인다.
 
