@@ -1,5 +1,3 @@
- 멱등성 Race 검증 — DB Hard Guard + API 레벨 보정
-
 ## 1. 개요
 
 동일 `(clientId, idempotencyKey)` 요청이 동시에 진입했을 때, 중복 그룹 생성을 방지하면서도 race loser가 정상 응답을 받을 수 있는지 검증한다. 단순히 DB 제약으로 중복을 막는 것을 넘어, API 레벨에서 양쪽 호출 모두 동일한 `groupId`를 반환하는 race-friendly idempotency까지 확인하는 것이 목표다.
@@ -25,15 +23,15 @@
 
 | 항목 | 값 |
 |---|---|
-| 머신 | MacBookPro18,3 — Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 (25D125) |
+| 머신 | Apple M1 Pro (8P / 8L) · 16 GB |
+| OS | macOS 26.3 |
 | JDK | OpenJDK Corretto 25.0.1 LTS |
 | Docker | 28.5.2 · Compose v2.40.3 |
 | 실행 구성 | 로컬 단일 머신 |
 
 ## 4. 검증 시나리오
 
-동일 `(clientId, idempotencyKey)` 요청 2개를 동시에 진입시켜, 둘 다 lookup을 통과한 뒤 생성 단계에서 경쟁시킨다. 테스트 환경의 기본 스키마는 `ddl-auto=create-drop`이라 Flyway 유니크 인덱스가 없으므로, 테스트 내부에서 운영과 동일한 유니크 인덱스(`idx_notification_group_client_idempotency_key`)를 직접 보장했다.
+동일 `(clientId, idempotencyKey)` 요청 2개를 동시에 진입시켜, 둘 다 lookup을 통과한 뒤 생성 단계에서 경쟁시킨다.
 
 ## 5. 보정 전 — Race 결과
 
@@ -123,18 +121,3 @@ sequenceDiagram
 ## 8. notification = 2, outbox = 2인 이유
 
 이 테스트의 요청은 receiver가 2명이다. Winner 경로에서 정상적으로 그룹 1건이 생성되면 notification 2건 · outbox 2건이 만들어지는 것이 정상이다. 보정 전/후 모두 동일한 값이라는 것은 중복 생성이 일어나지 않았고, loser가 추가 row를 만들지 않았다는 뜻이다. 이 항목은 별도 개선 대상이 아니다.
-
-## 9. TODO
-
-- 동일 key 대량 경쟁(N = 10 · 20 · 50) 케이스 추가
-- HTTP/API 레벨에서 loser도 항상 동일 응답 형태를 받는지 재검증
-- 응답 재사용 정책이 바뀌는 경우 outbox 재발행 여부를 별도 규칙으로 명문화
-
-## 10. 검증 명령
-
-```bash
-./gradlew :application:test \
-  --tests 'com.example.application.service.NotificationCommandServiceTest' \
-  :infrastructure:test \
-  --tests 'com.example.infrastructure.analysis.IdempotencyRaceIntegrationTest'
-```
