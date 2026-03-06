@@ -63,9 +63,11 @@ xychart-beta
     title "VU15 — latency: Platform vs Virtual Thread"
     x-axis ["p95", "p99", "p99.9"]
     y-axis "ms" 0 --> 2200
-    bar [715.8, 1695.3, 2045.6]
-    bar [679.6, 779.2, 911.2]
+    line [715.8, 1695.3, 2045.6]
+    line [679.6, 779.2, 911.2]
 ```
+
+> 빨강: Platform Thread / 초록: Virtual Thread
 ### 6.2 VU 20
 
 | 지표 | Platform Thread | Virtual Thread | 변화 |
@@ -81,9 +83,11 @@ xychart-beta
     title "VU20 — latency: Platform vs Virtual Thread"
     x-axis ["p95", "p99", "p99.9"]
     y-axis "ms" 0 --> 2200
-    bar [1373.4, 1630.8, 1968.0]
-    bar [1089.9, 1532.4, 1700.1]
+    line [1373.4, 1630.8, 1968.0]
+    line [1089.9, 1532.4, 1700.1]
 ```
+
+> 빨강: Platform Thread / 초록: Virtual Thread
 
 ## 7. 해석
 
