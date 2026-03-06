@@ -23,7 +23,7 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
 
 ## 4. 테스트 조건
 
-### 4.1 1차 Full Matrix (VU 20 고정)
+### 4.1 Full Matrix (VU 20 고정)
 
 | 파라미터 | 값 |
 |---|---|
