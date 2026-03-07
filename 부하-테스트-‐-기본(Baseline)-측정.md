@@ -40,7 +40,7 @@
 | 영역 | 설정 |
 |---|---|
 | Rabbit Listener Virtual Thread | `listener-virtual-threads = true` |
-| Feign Read Timeout | 5 000ms |
+| Feign Read Timeout | 5,000ms |
 | Retry | max-attempts = 2, wait-duration = 200ms, exponential-backoff = false |
 | Circuit Breaker | min-calls = 20, failure-rate = 50%, wait-in-open = 10s |
 | HikariCP | max-pool-size = 30 |
@@ -59,22 +59,46 @@
 | k6 sleep | 0.2s |
 
 ## 7. 결과
-### 메인 성능 요약
-| VU | k6 Exit | TPS | p95 | p99 | p99.9 | Error Rate | Hikari Active | Hikari Pending | Threads Running | CPU (app / sys) | Queue Ready (WORK / WAIT / DLQ) |
-|---:|--------:|----:|----:|----:|------:|-----------:|--------------:|---------------:|----------------:|----------------:|---------------------------------|
-| 5 | 0 | 13.633 | 225.3ms | 242.3ms | 256.1ms | 0.0000 | 4.000 | 0.000 | 4.077 | 0.052 / 0.533 | 29352 / 0 / 0 |
-| 10 | 0 | 20.047 | 508.8ms | 845.0ms | 1213.9ms | 0.0000 | 8.692 | 0.000 | 6.846 | 0.076 / 0.864 | 42340 / 0 / 0 |
-| 15 | 0 | 20.534 | 762.6ms | 1592.3ms | 2215.6ms | 0.0000 | 13.692 | 0.000 | 9.615 | 0.077 / 0.977 | 45841 / 0 / 0 |
-| 20 | 99 | 20.278 | 1159.1ms | 1302.7ms | 1639.3ms | 0.0000 | 19.000 | 0.000 | 14.154 | 0.076 / 0.990 | 47156 / 0 / 0 |
+#### 응답 지표
+
+| Metric | VU5 | VU10 | VU15 | VU20 |
+|--------|-----|------|------|------|
+| k6 Exit | 0 | 0 | 0 | 99 |
+| TPS | 13.633 | 20.047 | 20.534 | 20.278 |
+| p95 | 225.3ms | 508.8ms | 762.6ms | 1159.1ms |
+| p99 | 242.3ms | 845.0ms | 1592.3ms | 1302.7ms |
+| p99.9 | 256.1ms | 1213.9ms | 2215.6ms | 1639.3ms |
+| Error Rate | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+
+#### 런타임 / Queue
+
+| Metric | VU5 | VU10 | VU15 | VU20 |
+|--------|-----|------|------|------|
+| Hikari Active | 4.000 | 8.692 | 13.692 | 19.000 |
+| Hikari Pending | 0.000 | 0.000 | 0.000 | 0.000 |
+| Threads Running | 4.077 | 6.846 | 9.615 | 14.154 |
+| CPU (app / sys) | 0.052 / 0.533 | 0.076 / 0.864 | 0.077 / 0.977 | 0.076 / 0.990 |
+| Queue Ready (WORK / WAIT / DLQ) | 29352 / 0 / 0 | 42340 / 0 / 0 | 45841 / 0 / 0 | 47156 / 0 / 0 |
 
 ### 보조 DB 진단 표
 
-| VU | Threads Connected | Slow Queries / s | Row Lock Waits / s | Deadlocks / 1m max | Table Locks Waited / 1m max | MySQL CPU | Disk Read B/s | Disk Write B/s |
-|---:|------------------:|-----------------:|-------------------:|-------------------:|----------------------------:|----------:|--------------:|---------------:|
-| 5 | 18.000 | 0.000 | 0.0149 | 0.0 | 0.0 | 0.718 | 663561 | 6174514 |
-| 10 | 23.846 | 0.000 | 0.0000 | 0.0 | 0.0 | 2.438 | 478518 | 11825699 |
-| 15 | 27.077 | 0.000 | 0.0000 | 0.0 | 0.0 | 3.974 | 461576 | 8523912 |
-| 20 | 31.000 | 0.000 | 0.0126 | 0.0 | 0.0 | 5.029 | 467400 | 7116538 |
+#### 연결 / Lock
+
+| Metric | VU5 | VU10 | VU15 | VU20 |
+|--------|-----|------|------|------|
+| Threads Connected | 18.000 | 23.846 | 27.077 | 31.000 |
+| Slow Queries / s | 0.000 | 0.000 | 0.000 | 0.000 |
+| Row Lock Waits / s | 0.0149 | 0.0000 | 0.0000 | 0.0126 |
+| Deadlocks / 1m max | 0.0 | 0.0 | 0.0 | 0.0 |
+| Table Locks Waited / 1m max | 0.0 | 0.0 | 0.0 | 0.0 |
+
+#### DB CPU / I/O
+
+| Metric | VU5 | VU10 | VU15 | VU20 |
+|--------|-----|------|------|------|
+| MySQL CPU | 0.718 | 2.438 | 3.974 | 5.029 |
+| Disk Read B/s | 663561 | 478518 | 461576 | 467400 |
+| Disk Write B/s | 6174514 | 11825699 | 8523912 | 7116538 |
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#3498db'}}}}%%
@@ -98,4 +122,3 @@ xychart-beta
 - `VU10 -> VU15` 구간까지는 TPS가 `20 req/s` 전후로 유지되고, Hikari pending도 `0`이라 pool 부족 신호는 없다.
 - `VU20`에서는 에러는 `0`이지만 `p95=1159.1ms`로 threshold를 넘겨 `k6_exit=99`로 기록됐다. 즉 현재 winner 설정 기준 baseline의 tail latency 한계 구간은 `VU20`에 가깝다.
 - `VU20`에서도 `Slow Queries`, `Deadlocks`, `Table Locks Waited`는 `0`이다. 성능 저하는 쿼리 실패보다는 동시 처리량 증가에 따른 응답 지연 축에 가깝다.
-- `MySQL CPU`는 `VU5 -> VU20`에서 `0.718 -> 5.029`로 증가하지만 `8 vCPU` 기준 아직 포화는 아니다. 현재 baseline은 DB CPU 포화보다 응답 latency가 먼저 한계에 닿는 형태다.
