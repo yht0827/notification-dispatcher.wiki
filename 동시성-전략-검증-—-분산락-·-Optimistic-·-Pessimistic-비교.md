@@ -4,19 +4,17 @@
 
 ## 2. 결론
 
-| 항목 | 값 |
+| 항목 | 결론 |
 |---|---|
 | 운영 기준선 | **분산락 + optimistic lock** |
-| 선정 근거 | 외부 전송 중복 방지 + 분산 환경 적합성 |
+| 채택 이유 | 외부 발송 중복 방지, 분산 환경 적합성, 실제 2대 end-to-end 반복 검증 통과 |
+| 미채택 전략 | `optimistic only` |
+| 조건부 대안 | `pessimistic lock` |
 
-| 전략 | 최종 DB 정합성 | 외부 전송 중복 방지 | Hot-key 결과 | 운영 적합성 | 판정 |
-|---|---|---|---|---|---|
-| optimistic only | 수렴함 | **부족** | 8회 전송 / 3건 완료 | 낮음 | 미채택 |
-| **분산락 + optimistic** | **수렴함** | **가능** | **same-key 1회 전송 확인** | **높음** | **현재 기준선** |
-| pessimistic | 수렴함 | 가능 | 3회 전송 / 3건 완료 | 조건부 | 대안 후보 |
-
-- **optimistic only**는 정합성은 맞추지만 side-effect 중복 방지에는 부족하다. 분산락 + optimistic이 현재 분산 구조와 가장 잘 맞는다. 
-- pessimistic은 DB 중심 환경에서 유효하나, 기본값으로 채택할 만큼의 운영 이점은 아직 확인하지 않았다.
+한 줄 요약:
+- `optimistic only`는 DB 상태는 수렴하지만 외부 발송 중복을 막지 못했다.
+- `분산락 + optimistic`은 same-key, redelivery, 2대 end-to-end 반복 검증까지 모두 통과했다.
+- `pessimistic`은 대안으로 유효하지만 기본값으로 바꿀 만큼의 운영 이점은 아직 확인하지 않았다.
 
 ## 3. 테스트 환경
 
@@ -35,74 +33,140 @@
 
 Hot-key 시나리오에서는 lock 충돌, optimistic lock 실패, DB wait, 외부 전송 중복이 한꺼번에 튀어나오기 때문에, 동시성 전략이 실제로 어디에서 한계를 보이는지 관찰하기에 좋다.
 
-## 5. 검증 범위
+## 5. 전략 비교
 
-| # | 시나리오 | 목적 |
-|---|---|---|
-| 1 | optimistic lock만으로 같은 알림 동시 dispatch | 정합성 수렴 + 외부 중복 확인 |
-| 2 | pessimistic lock으로 같은 알림 동시 dispatch | DB 직렬화 효과 확인 |
-| 3 | 분산락 + optimistic으로 같은 notificationId 동시 process | 현재 운영 경로 검증 |
-| 4 | hot-key 분포(8 attempts / 3 unique)에서 optimistic vs pessimistic | 충돌 집중 시 side-effect 비교 |
+| 전략 | DB 정합성 | 외부 발송 중복 방지 | 대표 결과 | 판정 |
+|---|---|---|---|---|
+| `optimistic only` | 수렴 | 부족 | same-key 동시 처리에서 외부 발송 `2회` | 미채택 |
+| `분산락 + optimistic` | 수렴 | 가능 | same-key 동시 처리에서 외부 발송 `1회` | **현재 기준선** |
+| `pessimistic` | 수렴 | 가능 | same-key 동시 처리에서 외부 발송 `1회` | 조건부 대안 |
 
-## 6. 검증 결과
-
-### 6.1 Optimistic Only
+### 5.1 Optimistic Only
 
 | 항목 | 결과 |
 |---|---|
 | 동시 `dispatch` 결과 | `성공 1`, `ObjectOptimisticLockingFailureException 1` |
-| 최종 DB 상태 | SENT 1건 |
-| 외부 전송 호출 수 | **2회** |
+| 최종 DB 상태 | `SENT 1건` |
+| 외부 발송 호출 수 | **2회** |
 
-**해석:** 최종 DB 상태는 1건으로 수렴하지만, 충돌이 트랜잭션 경계에서 늦게 드러나기 때문에 외부 전송은 이미 2회 발생한 뒤다. 정합성 보호에는 의미가 있으나, 외부 side-effect 중복 방지에는 부족하다.
+해석:
+- 충돌이 트랜잭션 경계에서 늦게 드러나서 외부 발송은 이미 2회 발생했다.
+- DB 정합성 보호에는 의미가 있지만 side-effect 중복 방지에는 부족하다.
 
-### 6.2 분산락 + Optimistic (현재 운영 경로)
-
-| 항목 | 결과 |
-|---|---|
-| 동시 process 결과 | 두 호출 모두 예외 없이 종료 |
-| 최종 DB 상태 | SENT 1건 |
-| 외부 전송 호출 수 | **1회** |
-
-**해석:** 분산락이 입구에서 동시 접근을 제어하고, optimistic lock이 최종 정합성을 보조한다. 같은 `notificationId`에 대해 외부 발송이 정확히 1회로 제한되었다.
-
-### 6.3 Pessimistic Same-Key
+### 5.2 분산락 + Optimistic
 
 | 항목 | 결과 |
 |---|---|
-| 동시 dispatch 결과 | 두 호출 모두 성공 |
-| 최종 DB 상태 | SENT 1건 |
-| 외부 전송 호출 수 | **1회** |
+| 동시 `process` 결과 | 두 호출 모두 예외 없이 종료 |
+| 최종 DB 상태 | `SENT 1건` |
+| 외부 발송 호출 수 | **1회** |
 
-**해석:** pessimistic도 DB 레벨 직렬화로 외부 중복 전송을 막는다. 다만 병목 위치가 다르다. pessimistic은 DB 락에 의존하고, 분산락 + optimistic은 DB 외부 입구에서 제어한 뒤 최종 정합성을 보조한다.
+해석:
+- 분산락이 입구에서 same-key 경쟁을 제어한다.
+- optimistic lock은 최종 정합성을 보조한다.
 
-### 6.4 Hot-Key 분포 (8 attempts / 3 unique notification)
+### 5.3 Pessimistic
 
-| 전략 | 성공 / 예외 | 외부 전송 호출 수 | 최종 상태 |
+| 항목 | 결과 |
+|---|---|
+| 동시 `dispatch` 결과 | 두 호출 모두 성공 |
+| 최종 DB 상태 | `SENT 1건` |
+| 외부 발송 호출 수 | **1회** |
+
+해석:
+- DB 레벨 직렬화로 외부 발송 중복을 막는다.
+- 다만 DB lock 비용과 분산 구조 적합성은 별도로 봐야 한다.
+
+## 6. 운영안 확장 검증
+
+### 6.1 Hot-Key 분포 비교
+
+조건:
+- `8 attempts / 3 unique notification`
+
+| 전략 | 성공 / 예외 | 외부 발송 호출 수 | 최종 상태 |
 |---|---|---:|---|
-| optimistic | 성공 3, OptimisticLock 실패 5 | **8회** | SENT 3건 |
-| pessimistic | 성공 8, 예외 0 | **3회** | SENT 3건 |
+| optimistic | 성공 `3`, optimistic lock 실패 `5` | **8회** | `SENT 3건` |
+| pessimistic | 성공 `8`, 예외 `0` | **3회** | `SENT 3건` |
 
-**해석:** hot-key에서 optimistic only는 시도 수만큼 외부 전송이 발생해 중복 비용이 급격히 커진다. pessimistic은 고유 notification 수만큼만 전송해 side-effect 억제가 명확하다. 다만 운영 기본값을 정할 때는 DB 락 비용보다 현재 분산 구조 적합성을 더 우선해서 판단해야 한다.
+해석:
+- `optimistic only`는 시도 수만큼 외부 발송이 발생했다.
+- `pessimistic`은 고유 notification 수만큼만 발송했다.
+- 다만 기본값 판단은 DB lock 비용보다 현재 분산 구조 적합성을 우선했다.
 
-## 7. 전략 전환 판단 기준
+### 6.2 Same-Key Hot-Key 확대
 
-### 현재 기준선(분산락 + optimistic) 유지가 적합한 경우
+조건:
+- 현재 운영안 `분산락 + optimistic`
+- 같은 `notificationId`
+
+| 동시 시도 수 | 외부 발송 호출 수 | 최종 상태 | 판정 |
+|---:|---:|---|---|
+| 10 | **1회** | `SENT 1건` | 통과 |
+| 20 | **1회** | `SENT 1건` | 통과 |
+| 50 | **1회** | `SENT 1건` | 통과 |
+
+해석:
+- 경쟁 강도를 `N=50`까지 올려도 side-effect는 1회로 제한됐다.
+
+### 6.3 Multi-Instance 시뮬레이션
+
+조건:
+- 서로 다른 `RabbitMQRecordHandler` 2개
+- 서로 다른 `DispatchLockManagerImpl` 2개
+- 동일 Redis 락 키, 동일 DB
+
+| 항목 | 결과 |
+|---|---|
+| 동시 `process` 결과 | 두 호출 모두 예외 없이 종료 |
+| 외부 발송 호출 수 | **1회** |
+| 최종 DB 상태 | `SENT 1건` |
+
+해석:
+- 실제 프로세스 2개는 아니지만, 서로 다른 인스턴스가 같은 락 키를 경쟁하는 구조는 재현했다.
+
+### 6.4 Redelivery / 중복 메시지 겹침
+
+| 시나리오 | 결과 | 외부 발송 호출 수 | 최종 상태 |
+|---|---|---:|---|
+| 처리 중 redelivery | 두 번째 호출은 lock 획득 실패 후 스킵 | **1회** | `SENT 1건` |
+| 성공 후 redelivery | terminal 상태 확인 후 종료 | **1회** | `SENT 1건` |
+
+해석:
+- 처리 중에는 분산락이 중복 처리를 막는다.
+- 처리 완료 후에는 terminal 상태 체크가 재발송을 막는다.
+
+### 6.5 실제 스프링 서버 2대 End-to-End 반복 검증
+
+조건:
+- Spring Boot app 2개 (`8080`, `8082`)
+- shared MySQL / Redis / RabbitMQ
+- app heap `256m/512m`, mock heap `128m/256m`
+- app당 `concurrency=1`, `prefetch=1`
+- mock `ALWAYS_DELAY 3000ms`
+- 동일 `notificationId` 메시지 **10회** 추가 publish
+- **5회 반복**
+
+| 항목 | 결과 |
+|---|---|
+| 성공 런 수 | **5 / 5** |
+| 최종 상태 | 전 런 `SENT` |
+| 외부 발송 횟수 | 전 런 **1회** |
+| `app-2` 스킵 로그 중앙값 | **11회** |
+| 큐 종료 상태 | 전 런 `WORK/WAIT/DLQ = 0 / 0 / 0` |
+| DB 종료 상태 | 전 런 `outbox=0`, `notification=1`, `notification_group=1` |
+
+## 7. 전략 전환 기준
+
+### 현재 기준선 유지가 맞는 경우
 
 - worker가 여러 인스턴스로 수평 확장되는 분산 환경
-- 분산락 인프라를 이미 안정적으로 운영 중
-- DB 락 경합을 더 늘리는 것보다 입구 제어가 유리한 구조
+- Redis 기반 분산락 인프라를 이미 운영 중
+- DB lock 비용보다 입구 제어가 더 유리한 구조
 
 ### Pessimistic 전환을 검토할 수 있는 경우
 
 - 분산락 인프라를 쓰지 않거나 쓰기 어려운 환경
-- same-key 충돌이 빈번하고 외부 중복 전송 비용이 매우 큰 환경
-- 단일 DB 중심 구조에서 DB 락 비용을 감수해도 side-effect 억제가 더 중요한 환경
-- 사전 부하 테스트에서 DB lock wait · deadlock · 처리량 손해가 운영 허용 범위 안에 있는 경우
-
-## 8. 검증 명령
-
-```bash
-./gradlew :infrastructure:test \
-  --tests 'com.example.infrastructure.analysis.DispatchConcurrencyIntegrationTest'
-```
+- same-key 충돌 비율이 매우 높고 외부 발송 중복 비용이 큰 환경
+- 단일 DB 중심 구조에서 DB lock 비용을 감수할 수 있는 환경
+- 사전 부하 테스트에서 DB lock wait, deadlock, 처리량 손해가 허용 범위 안인 경우
