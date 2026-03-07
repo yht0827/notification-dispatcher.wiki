@@ -47,7 +47,7 @@
 | HikariCP | max-pool-size = 30 |
 | Outbox Poll | batch-size = 100 |
 | Rabbit Consumer | concurrency = 2, max-concurrency = 2, prefetch = 100, batch-listener = false |
-| Mock | `ALWAYS_DELAY 300 – 2 500ms`, failure disabled |
+| Mock | `ALWAYS_DELAY 300 – 2,500ms`, failure disabled |
 
 ## 6. 측정 조건
 
