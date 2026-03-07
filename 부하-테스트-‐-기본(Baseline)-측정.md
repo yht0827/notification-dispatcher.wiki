@@ -122,3 +122,9 @@ xychart-beta
 - `VU10 -> VU15` 구간까지는 TPS가 `20 req/s` 전후로 유지되고, Hikari pending도 `0`이라 pool 부족 신호는 없다.
 - `VU20`에서는 에러는 `0`이지만 `p95=1159.1ms`로 threshold를 넘겨 `k6_exit=99`로 기록됐다. 즉 현재 winner 설정 기준 baseline의 tail latency 한계 구간은 `VU20`에 가깝다.
 - `VU20`에서도 `Slow Queries`, `Deadlocks`, `Table Locks Waited`는 `0`이다. 성능 저하는 쿼리 실패보다는 동시 처리량 증가에 따른 응답 지연 축에 가깝다.
+
+
+## 9. 결론
+-  운영/비교 기준은 VU10~15
+-  VU20은 한계 확인용 구간
+
