@@ -57,39 +57,18 @@ VU 20, run 3회 중앙값 기준.
 
 **해석:**
 
-**10 → 20:** 커넥션 풀 부족 해소 구간이다. Pending이 11.5 → 4.2로 크게 줄면서 TPS가 15 % 상승하고 p99가 35 % 개선된다.
+<img width="683" height="290" alt="스크린샷 2026-03-07 16 34 11" src="https://github.com/user-attachments/assets/ebe77f69-3d5e-4757-8604-f2d05f9743cd" />
 
-**20 → 30:** TPS는 거의 동일하지만 pending이 0으로 수렴하고, p95가 1 000 ms 아래로 내려오며 p99도 추가 개선된다. 풀 병목이 완전히 해소되는 지점이다.
+<img width="788" height="300" alt="스크린샷 2026-03-07 16 31 30" src="https://github.com/user-attachments/assets/fa9f43b4-b904-4758-9170-8204474743fa" />
 
-**50 · 80:** 풀을 더 키워도 성능이 좋아지지 않고 오히려 tail latency가 다시 악화된다. App 로그에 `Deadlock found when trying to get lock`이 반복 출현했으며, 단순 풀 확장보다 DB write pattern과 lock contention 분석이 더 우선임을 보여준다.
+**Pool: 20 → 30:** TPS는 거의 동일하지만 pending이 0으로 수렴하고, p95가 1,000 ms 아래로 내려오며 p99도 추가 개선된다. 풀 병목이 완전히 해소되는 지점이다.
 
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#3498db'}}}}%%
-xychart-beta
-    title "pool-size vs TPS"
-    x-axis ["10", "20", "30", "50", "80"]
-    y-axis "TPS" 18 --> 24
-    line [19.958, 22.869, 22.838, 21.765, 20.522]
-```
+<img width="789" height="307" alt="스크린샷 2026-03-07 16 58 23" src="https://github.com/user-attachments/assets/e5e0ff90-6470-4055-92bb-5a8e270b2949" />
+<img width="782" height="297" alt="스크린샷 2026-03-07 16 59 28" src="https://github.com/user-attachments/assets/46fe8a4c-f079-4aa5-b493-55b3d889d85a" />
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e67e22'}}}}%%
-xychart-beta
-    title "pool-size vs p99 latency"
-    x-axis ["10", "20", "30", "50", "80"]
-    y-axis "p99 (ms)" 900 --> 2000
-    line [1877.2, 1219.7, 1084.5, 1844.6, 1772.9]
-```
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#9b59b6'}}}}%%
-xychart-beta
-    title "pool-size vs Hikari pending avg"
-    x-axis ["10", "20", "30", "50", "80"]
-    y-axis "pending" 0 --> 13
-    line [11.54, 4.15, 0.00, 0.00, 0.00]
-```
+**Pool: 30 → 50:** CPU·I/O를 더 쓰지만 TPS / p95 / p99가 개선되지 않아 과도 확장(over-sizing) 구간이다.
 
 ## 6. Knee Point 판정
 
