@@ -136,7 +136,7 @@ Hot-key 시나리오에서는 lock 충돌, optimistic lock 실패, DB wait, 외�
 - 처리 중에는 분산락이 중복 처리를 막는다.
 - 처리 완료 후에는 terminal 상태 체크가 재발송을 막는다.
 
-### 6.5 실제 스프링 서버 2대 End-to-End 반복 검증
+### 6.5 스프링 서버 2대 End-to-End 반복 검증
 
 조건:
 - Spring Boot app 2개 (`8080`, `8082`)
