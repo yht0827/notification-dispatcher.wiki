@@ -118,6 +118,18 @@ sequenceDiagram
 
 **해석:** DB unique 제약이 중복 생성을 막고, race loser도 기존 그룹을 재조회해 동일 `groupId`를 정상 반환한다. API 레벨 race-friendly idempotency가 확보된 상태다.
 
-## 8. notification = 2, outbox = 2인 이유
+## 8. 대량 경쟁 확대 (`N=10 / 20 / 50`)
 
-이 테스트의 요청은 receiver가 2명이다. Winner 경로에서 정상적으로 그룹 1건이 생성되면 notification 2건 · outbox 2건이 만들어지는 것이 정상이다. 보정 전/후 모두 동일한 값이라는 것은 중복 생성이 일어나지 않았고, loser가 추가 row를 만들지 않았다는 뜻이다. 이 항목은 별도 개선 대상이 아니다.
+| 동시 요청 수 | 성공 / 예외 | 반환 groupId | notification_group | notification / outbox |
+|---:|---|---|---:|---:|
+| 10 | **10 / 0** | 모두 동일 | 1 | 2 / 2 |
+| 20 | **20 / 0** | 모두 동일 | 1 | 2 / 2 |
+| 50 | **50 / 0** | 모두 동일 | 1 | 2 / 2 |
+
+**해석:** 현재 보정 로직은 2-way race만 통과하는 수준이 아니라, 같은 `(clientId, idempotencyKey)`에 대한 고경쟁 요청에서도 결과를 1개의 그룹으로 수렴시킨다. 중요한 점은 다음 두 가지다.
+
+- loser도 예외로 끝나지 않고 정상 응답을 받는다
+- row 수가 늘어나지 않으므로 중복 생성은 발생하지 않는다
+
+즉 현재 idempotency 구현은 **DB hard guard + race-friendly recovery**를 대량 경쟁 조건까지 확장해도 유지한다.
+
