@@ -39,8 +39,7 @@
 
 | 영역 | 설정 |
 |---|---|
-| App Virtual Thread | `spring.threads.virtual.enabled = true` |
-| Rabbit Listener VT | `listener-virtual-threads = true` |
+| Rabbit Listener Virtual Thread | `listener-virtual-threads = true` |
 | Feign Read Timeout | 5 000ms |
 | Retry | max-attempts = 2, wait-duration = 200ms, exponential-backoff = false |
 | Circuit Breaker | min-calls = 20, failure-rate = 50%, wait-in-open = 10s |
