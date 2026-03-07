@@ -1,3 +1,5 @@
+# 멱등성 Race 검증
+
 ## 1. 개요
 
 동일 `(clientId, idempotencyKey)` 요청이 동시에 진입했을 때, 중복 그룹 생성을 방지하면서도 race loser가 정상 응답을 받을 수 있는지 검증한다. 단순히 DB 제약으로 중복을 막는 것을 넘어, API 레벨에서 양쪽 호출 모두 동일한 `groupId`를 반환하는 race-friendly idempotency까지 확인하는 것이 목표다.
@@ -21,17 +23,13 @@
 
 ## 3. 테스트 환경
 
-| 항목 | 값 |
-|---|---|
-| 머신 | Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 |
-| JDK | OpenJDK Corretto 25.0.1 LTS |
-| Docker | 28.5.2 · Compose v2.40.3 |
-| 실행 구성 | 로컬 단일 머신 |
+통합 테스트는 Testcontainers(MySQL, Redis, RabbitMQ)로 실행된다.
 
 ## 4. 검증 시나리오
 
 동일 `(clientId, idempotencyKey)` 요청 2개를 동시에 진입시켜, 둘 다 lookup을 통과한 뒤 생성 단계에서 경쟁시킨다.
+
+`CountDownLatch`로 두 스레드가 동시에 출발하도록 보장한다. 각 스레드는 독립된 트랜잭션으로 진입하고, lookup을 통과한 시점부터 insert 단계에서 경쟁이 발생한다. 이를 통해 "lookup은 둘 다 통과, insert는 하나만 성공"하는 race condition을 재현한다.
 
 ## 5. 보정 전 — Race 결과
 
@@ -44,20 +42,27 @@ sequenceDiagram
     participant S as NotificationCommandService
     participant DB as DB
 
-    A->>S: request(clientId, idempotencyKey)
-    B->>S: request(clientId, idempotencyKey)
-    S->>DB: lookup group by key
-    DB-->>S: 없음
-    S->>DB: lookup group by key
-    DB-->>S: 없음
-    A->>S: create group + notifications + outbox
-    S->>DB: insert group
-    DB-->>S: 성공
-    B->>S: create group + notifications + outbox
-    S->>DB: insert group
-    DB-->>S: unique constraint error
-    S-->>A: success(groupId)
-    S-->>B: exception
+    par 동시 진입
+        A->>S: request(clientId, idempotencyKey)
+    and
+        B->>S: request(clientId, idempotencyKey)
+    end
+
+    par lookup (둘 다 통과)
+        S->>DB: lookup group by key
+        DB-->>S: 없음 (A)
+    and
+        S->>DB: lookup group by key
+        DB-->>S: 없음 (B)
+    end
+
+    A->>DB: insert group
+    DB-->>A: 성공
+    B->>DB: insert group
+    DB-->>B: unique constraint error
+
+    A-->>A: success(groupId)
+    B-->>B: exception
 ```
 
 ### 5.2 결과
@@ -73,8 +78,27 @@ sequenceDiagram
 ## 6. 보정 내용
 
 **적용:**
-- `NotificationCommandService.request()`를 명시 트랜잭션 경계로 변경
+- `NotificationCommandService.request()`를 명시 트랜잭션 경계(`TransactionTemplate`)로 변경
 - 생성 경로에서 `DataIntegrityViolationException` 발생 시 동일 `(clientId, idempotencyKey)`를 재조회해 기존 `groupId`를 반환
+
+**핵심 코드:**
+
+```java
+// 1. 먼저 기존 그룹 조회 (일반적인 멱등 처리)
+Optional<NotificationCommandResult> existing = findExistingResult(clientId, idempotencyKey);
+if (existing.isPresent()) {
+    return existing.get();
+}
+
+// 2. 없으면 생성 시도 — race 발생 가능 구간
+try {
+    return writeTransactionTemplate.execute(status -> createAndPublish(command, idempotencyKey));
+} catch (DataIntegrityViolationException e) {
+    // 3. unique constraint 충돌 → winner가 만든 그룹을 재조회해 반환
+    return findExistingResult(clientId, idempotencyKey)
+        .orElseThrow(() -> e);
+}
+```
 
 **핵심 의미:** winner가 생성한 그룹을 loser도 공유한다. Loser를 예외로 끝내지 않고 정상 멱등 응답으로 전환한다.
 
@@ -89,22 +113,29 @@ sequenceDiagram
     participant S as NotificationCommandService
     participant DB as DB
 
-    A->>S: request(clientId, idempotencyKey)
-    B->>S: request(clientId, idempotencyKey)
-    S->>DB: lookup group by key
-    DB-->>S: 없음
-    S->>DB: lookup group by key
-    DB-->>S: 없음
-    A->>S: create group + notifications + outbox
-    S->>DB: insert group
-    DB-->>S: 성공
-    B->>S: create group + notifications + outbox
-    S->>DB: insert group
-    DB-->>S: unique constraint error
-    S->>DB: re-read group by same key
-    DB-->>S: existing groupId
-    S-->>A: success(groupId)
-    S-->>B: success(same groupId)
+    par 동시 진입
+        A->>S: request(clientId, idempotencyKey)
+    and
+        B->>S: request(clientId, idempotencyKey)
+    end
+
+    par lookup (둘 다 통과)
+        S->>DB: lookup group by key
+        DB-->>S: 없음 (A)
+    and
+        S->>DB: lookup group by key
+        DB-->>S: 없음 (B)
+    end
+
+    A->>DB: insert group
+    DB-->>A: 성공
+    B->>DB: insert group
+    DB-->>B: unique constraint error
+    B->>DB: re-read group by same key
+    DB-->>B: existing groupId
+
+    A-->>A: success(groupId)
+    B-->>B: success(same groupId)
 ```
 
 ### 7.2 결과
@@ -133,3 +164,6 @@ sequenceDiagram
 
 즉 현재 idempotency 구현은 **DB hard guard + race-friendly recovery**를 대량 경쟁 조건까지 확장해도 유지한다.
 
+## 9. notification = 2, outbox = 2인 이유
+
+이 테스트의 요청은 receiver가 2명이다. Winner 경로에서 정상적으로 그룹 1건이 생성되면 notification 2건 · outbox 2건이 만들어지는 것이 정상이다. 보정 전/후 모두 동일한 값이라는 것은 중복 생성이 일어나지 않았고, loser가 추가 row를 만들지 않았다는 뜻이다. 이 항목은 별도 개선 대상이 아니다.
