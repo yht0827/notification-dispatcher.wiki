@@ -23,7 +23,7 @@ Outbox 폴링의 `batch-size`를 50 → 100 → 200 → 400으로 변경하며 A
 |---|---|
 | batch-size 후보 | 50 · 100 · 200 · 400 |
 | VU | 15 |
-| Warm-up / Measurement | 20 s / 60 s |
+| Warm-up / Measurement | 20s / 60s |
 | 초기화 | 매 run 전 WORK · WAIT · DLQ purge + outbox · notification · notification_group truncate |
 | 사전 검증 | queue-before = 0, db-before = 0 확인 |
 
