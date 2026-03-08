@@ -141,7 +141,6 @@ RabbitMQ consumer 튜닝은 현재 구현 기준으로 다시 정리한다.
 1. `VU20` 스트레스 구간에서는 `prefetch=5`가 세 후보 중 가장 낫다.
 2. `prefetch=1`은 `VU15` screening winner였지만 `VU20`에서는 처리량이 크게 무너졌다.
 3. `prefetch=100`은 `prefetch=1`보다 낫지만 `prefetch=5`보다 TPS와 tail latency가 모두 불리하다.
-4. 세 케이스 모두 `k6Exit=99`라 절대값 기준으로는 아직 빡빡한 구간이다. 다만 **상대 비교 기준으로는 `prefetch=5`가 winner**다.
 
 ## 6. 현재 판단
 
@@ -172,9 +171,3 @@ notification.rabbitmq:
   max-concurrency: 2
   prefetch: 5
 ```
-
-해석:
-
-1. `batch ON`은 현재 구현 기준 winner다.
-2. `concurrency=2`는 `VU15`와 `VU20` 모두에서 가장 무난하다.
-3. `prefetch=5`는 저중부하와 스트레스 구간을 같이 봤을 때 가장 균형적인 값이다.
