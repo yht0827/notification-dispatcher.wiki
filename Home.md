@@ -21,9 +21,9 @@
 | `mock-api` | 채널 발송 외부 API Mock | 로컬/테스트 환경 |
 
 
-## 아키텍처 결정 기록 (ADR)
+## 아키텍처 결정 기록
 
-### ADR-001 · Transactional Outbox 패턴 채택
+### Transactional Outbox 패턴 채택
 
 **배경:** 알림 저장 후 RabbitMQ 발행 실패 시 메시지 유실 위험이 있었다.
 
@@ -31,9 +31,7 @@
 
 **결과:** 알림 저장 성공 = Outbox 존재 보장. Poller가 실패한 발행을 다음 주기에 재시도하므로 at-least-once 전달 보장.
 
----
-
-### ADR-002 · Redis 캐시를 발송 경로에 적용하지 않음
+### Redis 캐시를 발송 경로에 적용하지 않음
 
 **배경:** 발송 경로에 캐시를 도입해 DB 조회를 줄이는 방안을 검토했다.
 
@@ -46,9 +44,7 @@
 
 **대안:** 종결 상태(SENT/FAILED/CANCELED)가 확정된 알림에 한해 조회 경로에서 캐싱한다.
 
----
-
-### ADR-003 · 읽음 상태를 별도 테이블(notification_read_status)로 분리
+### 읽음 상태를 별도 테이블(notification_read_status)로 분리
 
 **배경:** `notification` 엔티티에 `is_read` / `read_at` 컬럼을 추가하는 방안을 검토했다.
 
@@ -58,9 +54,7 @@
 - `Notification`이 종결 상태가 되면 이후 불변이므로 캐싱이 가능하다. `is_read`를 엔티티에 추가하면 읽음 처리마다 캐시 무효화가 필요하다.
 - 읽음 여부는 표시 관심사(UI), 발송 결과는 도메인 관심사로 분리가 자연스럽다.
 
----
-
-### ADR-004 · 아카이브 동일 DB + 월별 RANGE 파티션
+### 아카이브 동일 DB + 월별 RANGE 파티션
 
 **배경:** 7일 이상 경과한 알림의 보관/삭제 전략을 결정해야 했다. S3 Export, 별도 DB, 동일 DB 파티셔닝을 검토했다.
 
@@ -71,9 +65,8 @@
 - 별도 DB: 운영 복잡도가 크게 증가한다.
 - 동일 DB 파티션: `DROP PARTITION`으로 월 단위 삭제가 `DELETE` 대비 수백 배 빠르고, 운영 복잡도가 낮다.
 
----
 
-### ADR-005 · 단건/배치 컨슈머 스위치
+### 단건/배치 컨슈머 스위치
 
 **배경:** 처리량 향상을 위해 RabbitMQ 메시지를 배치로 소비하는 방식을 검토했다.
 
@@ -81,7 +74,6 @@
 
 **이유:** 두 컨슈머 모두 `MessageProcessOrchestrator`를 통해 동일한 처리 로직을 공유하므로 전환 비용이 없다. 운영 환경에 따라 처리량 조정이 가능하다.
 
----
 
 ## 개발 가이드
 
@@ -125,7 +117,6 @@ app → (all)
 - `domain`은 어떤 모듈도 의존하지 않는다.
 - `application`은 `infrastructure`를 모른다 (Port/Adapter 분리).
 
----
 
 ## 운영 런북
 
@@ -166,32 +157,11 @@ notification:
 
 전환 후 앱 재시작 필요.
 
----
-
 ## 성능 테스트 결과
 
 > 상세 결과: [인덱스 벤치마크](../index.md) | [results/](../results/)
 
 ### 주요 튜닝 히스토리
 
----
 
-## 트러블슈팅
 
-### Q. 알림이 DLQ에 쌓이는데 이유를 모르겠다
-
-`NotificationDeadLetterPayload.reason` 필드 확인. DLQ 메시지에 실패 사유가 포함된다.
-
-### Q. 동일 알림이 두 번 발송됐다
-
-Redis 분산 락 TTL 확인 (`dispatch-lock:{notificationId}`). TTL이 너무 짧으면 재시도 중 락이 만료되어 중복 처리될 수 있다.
-
-### Q. OutboxPoller가 메시지를 발행하지 않는다
-
-1. `outbox` 테이블에 PENDING 건 존재 여부 확인
-2. RabbitMQ 연결 상태 확인
-3. `outbox.poll-interval-millis` 설정 확인
-
-### Q. Archive 배치가 실행되지 않는다
-
-`archive.cron-expression` 설정 확인. 기본값은 매일 새벽 2시 (`0 0 2 * * *`).
