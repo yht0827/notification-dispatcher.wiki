@@ -8,17 +8,17 @@
 | 파라미터 | 운영 기본값 |
 |---|---|
 | Retry max-attempts | 2 |
-| Retry wait-duration | 200 ms |
+| Retry wait-duration | 200ms |
 | Circuit min-calls | 20 |
-| Circuit failure-rate-threshold | 50 % |
-| Circuit wait-in-open-state | 10 s |
+| Circuit failure-rate-threshold | 50% |
+| Circuit wait-in-open-state | 10s |
 
 ## 3. 테스트 환경
 
 | 항목 | 값 |
 |---|---|
 | 머신 | MacBookPro18,3 — Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 (25D125) |
+| OS | macOS 26.3 |
 | JDK | OpenJDK Corretto 25.0.1 LTS |
 | Docker | 28.5.2 · Compose v2.40.3 |
 | 실행 구성 | 로컬 단일 머신 |
@@ -28,7 +28,7 @@
 | 파라미터 | 값 |
 |---|---|
 | VU | 3 (resilience 정책 비교용 기준 부하) |
-| Warm-up / Measurement | 10 s / 30 s |
+| Warm-up / Measurement | 10s / 30s |
 | 초기화 | 매 run 전 queue purge + DB truncate |
 
 **VU 3을 쓴 이유:** 부하를 높이면 DB · HikariCP · queue backlog가 먼저 병목이 되어 retry · circuit 파라미터 차이가 묻힌다. VU 3이면 장애 주입(503)이 충분히 발생하면서도 회로 전이(CLOSED → OPEN → HALF_OPEN)와 backlog 변화를 깨끗하게 비교할 수 있다.
@@ -71,16 +71,16 @@ RANDOM 503, max-attempts = 3.
 
 | wait-duration | TPS | p95 | p99 | mockCalls | WORK ready | WAIT ready | SENT delta | 판정 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **100 ms** | **5.69** | **35.6 ms** | **41.1 ms** | 1 242 | 0 | 1 | 856 | **1순위** |
-| **200 ms** | **5.70** | **36.8 ms** | **70.7 ms** | 1 344 | 0 | 4 | 946 | **2순위** |
-| 500 ms | 5.50 | 41.2 ms | 1 014.0 ms | 694 | 1 110 | 6 | 487 | backlog → **제외** |
-| 1 000 ms | 5.67 | 37.2 ms | 60.9 ms | 328 | 1 687 | 1 | 231 | 처리 지연 과다 → **제외** |
+| **100ms** | **5.69** | **35.6ms** | **41.1ms** | 1 242 | 0 | 1 | 856 | **1순위** |
+| **200ms** | **5.70** | **36.8ms** | **70.7ms** | 1 344 | 0 | 4 | 946 | **2순위** |
+| 500ms | 5.50 | 41.2ms | 1 014.0ms | 694 | 1 110 | 6 | 487 | backlog → **제외** |
+| 1 000ms | 5.67 | 37.2ms | 60.9ms | 328 | 1 687 | 1 | 231 | 처리 지연 과다 → **제외** |
 
-**해석:** 500 ms 이상은 대기 시간이 길어져 WORK backlog가 쌓이고 mockCalls 자체가 급감한다. 100 · 200 ms가 안정적이다.
+**해석:** 500ms 이상은 대기 시간이 길어져 WORK backlog가 쌓이고 mockCalls 자체가 급감한다. 100 · 200ms가 안정적이다.
 
 ### 6.3 Circuit: minimum-number-of-calls
 
-ALWAYS_FAIL 503, retry = 1, failure-rate = 50 %, open wait = 10 s.
+ALWAYS_FAIL 503, retry = 1, failure-rate = 50%, open wait = 10s.
 
 | min-calls | TPS | p95 | p99 | mockCalls | WAIT ready | DLQ ready | 판정 |
 |---:|---:|---:|---:|---:|---:|---:|---|
