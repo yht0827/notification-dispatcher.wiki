@@ -4,7 +4,7 @@
 
 ## 2. 결론
 
-현재 그룹 목록 조회는 cursor pagination를 사용. 깊은 페이지(offset 1000 기준)에서 cursor가 offset 대비 약 40배 빠르며 (0.03ms vs 1.24ms), 읽는 row 수도 47건 vs 2,143건으로 DB 비용 차이가 크다. 무한 스크롤/더보기 UX에서는 cursor가 구조적으로 적합하다.
+현재 그룹 목록 조회는 cursor pagination를 사용이 맞다. 깊은 페이지(offset 1000 기준)에서 cursor가 offset 대비 약 40배 빠르며 (0.03ms vs 1.24ms), 읽는 row 수도 47건 vs 2,143건으로 DB 비용 차이가 크다. 무한 스크롤/더보기 UX에서는 cursor가 구조적으로 적합하다.
 
 | 항목 | Offset | Cursor |
 |---|---|---|
