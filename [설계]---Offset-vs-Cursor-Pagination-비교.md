@@ -12,6 +12,34 @@
 | 데이터 증가 시 영향 | 대상 rows 전체를 읽고 정렬 후 잘라냄 | cursorId 이후만 읽고 종료 |
 | UX 적합성 | 페이지 번호 기반 | 무한 스크롤/더보기 |
 
+## 비교 대상
+1. offset pagination
+   - `LIMIT 20 OFFSET n`
+2. cursor pagination
+   - `WHERE id < :cursorId ORDER BY id DESC LIMIT 20`
+
+
+### offset 방식
+```sql
+SELECT id, client_id, created_at
+FROM notification_group_paging_bench
+WHERE client_id = :clientId
+  AND created_at >= :from
+ORDER BY id DESC
+LIMIT 20 OFFSET :offset;
+```
+
+### cursor 방식
+```sql
+SELECT id, client_id, created_at
+FROM notification_group_paging_bench
+WHERE client_id = :clientId
+  AND created_at >= :from
+  AND id < :cursorId
+ORDER BY id DESC
+LIMIT 20;
+```
+
 ## 3. 왜 비교하는가
 
 UI는 둘 다 "더보기"처럼 보일 수 있지만 DB는 다르게 동작한다. Offset은 `LIMIT 20 OFFSET n`으로 앞 rows를 계속 건너뛰어야 하고, cursor는 `WHERE id < :cursorId ORDER BY id DESC LIMIT 20`으로 마지막 id 이후로 바로 이어 읽는다. 깊은 페이지로 갈수록 이 차이가 누적된다.
