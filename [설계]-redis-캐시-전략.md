@@ -20,25 +20,6 @@
 - `GET /api/v1/notifications/{notificationId}`
 - `GET /api/v1/notifications/groups` 최신 60개 슬라이스
 
-## 조회 예제
-
-HTTP 예제:
-
-- [notification-api.http](/Users/ht/Desktop/notification-dispatcher/http/notification-api.http)
-
-권장 확인 순서:
-
-1. 첫 조회로 cold miss를 만든다.
-2. 같은 요청을 한 번 더 호출해 warm hit를 본다.
-3. 읽음 처리나 상태 전이 후 다시 조회해 evict가 실제로 반영되는지 본다.
-
-현재 `.http` 예제에는 아래 흐름이 들어 있다.
-
-1. unread count cold/warm
-2. group detail cold/warm
-3. notification detail cold/warm
-4. group list latest 60 cold/warm
-
 ## 왜 cache-aside인가
 
 현재 구조에서는 cache-aside가 가장 단순하고 안전하다.
@@ -60,13 +41,6 @@ HTTP 예제:
 GET /api/v1/notifications/unread-count?receiver=user@example.com
 ```
 
-구현 위치:
-
-- [NotificationController.java](/Users/ht/Desktop/notification-dispatcher/api/src/main/java/com/example/api/controller/NotificationController.java)
-- [NotificationQueryService.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/service/NotificationQueryService.java)
-- [NotificationUnreadCountCacheRepository.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/port/out/cache/NotificationUnreadCountCacheRepository.java)
-- [NotificationUnreadCountCacheRepositoryImpl.java](/Users/ht/Desktop/notification-dispatcher/infrastructure/src/main/java/com/example/infrastructure/repository/NotificationUnreadCountCacheRepositoryImpl.java)
-
 조회 기준:
 
 1. `clientId + receiver`
@@ -80,12 +54,6 @@ GET /api/v1/notifications/unread-count?receiver=user@example.com
 ```http
 GET /api/v1/notifications/groups/{groupId}
 ```
-
-구현 위치:
-
-- [NotificationQueryService.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/service/NotificationQueryService.java)
-- [NotificationGroupDetailCacheRepository.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/port/out/cache/NotificationGroupDetailCacheRepository.java)
-- [NotificationGroupDetailCacheRepositoryImpl.java](/Users/ht/Desktop/notification-dispatcher/infrastructure/src/main/java/com/example/infrastructure/repository/NotificationGroupDetailCacheRepositoryImpl.java)
 
 조회 기준:
 
@@ -102,12 +70,6 @@ GET /api/v1/notifications/groups/{groupId}
 GET /api/v1/notifications/{notificationId}
 ```
 
-구현 위치:
-
-- [NotificationQueryService.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/service/NotificationQueryService.java)
-- [NotificationDetailCacheRepository.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/port/out/cache/NotificationDetailCacheRepository.java)
-- [NotificationDetailCacheRepositoryImpl.java](/Users/ht/Desktop/notification-dispatcher/infrastructure/src/main/java/com/example/infrastructure/repository/NotificationDetailCacheRepositoryImpl.java)
-
 조회 기준:
 
 1. `notificationId`
@@ -122,13 +84,6 @@ GET /api/v1/notifications/{notificationId}
 ```http
 GET /api/v1/notifications/groups?size=20
 ```
-
-구현 위치:
-
-- [NotificationQueryService.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/service/NotificationQueryService.java)
-- [NotificationGroupListCacheRepository.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/port/out/cache/NotificationGroupListCacheRepository.java)
-- [NotificationGroupListCacheRepositoryImpl.java](/Users/ht/Desktop/notification-dispatcher/infrastructure/src/main/java/com/example/infrastructure/repository/NotificationGroupListCacheRepositoryImpl.java)
-
 동작 방식:
 
 1. `clientId`별 최신 60개를 한 키에 저장한다.
@@ -176,11 +131,6 @@ notification:
     group-list-latest-limit: 60
 ```
 
-설정 위치:
-
-- [application.yml](/Users/ht/Desktop/notification-dispatcher/app/src/main/resources/application.yml)
-- [NotificationCacheProperties.java](/Users/ht/Desktop/notification-dispatcher/infrastructure/src/main/java/com/example/infrastructure/config/redis/NotificationCacheProperties.java)
-
 ### 왜 30초인가
 
 `30초`는 보수적인 시작값이다.
@@ -195,10 +145,6 @@ notification:
 ## 캐시 무효화 시점
 
 ### 1. 신규 알림 생성
-
-위치:
-
-- [NotificationWriteService.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/service/NotificationWriteService.java)
 
 동작:
 
@@ -228,10 +174,6 @@ notification:
 
 ### 4. 발송 상태 전이
 
-위치:
-
-- [NotificationDispatchService.java](/Users/ht/Desktop/notification-dispatcher/application/src/main/java/com/example/application/service/NotificationDispatchService.java)
-
 동작:
 
 1. notification 상태 변경 성공
@@ -240,10 +182,6 @@ notification:
 4. 해당 `clientId` list latest 캐시 삭제
 
 ### 5. archive 실행
-
-위치:
-
-- [NotificationArchiveService.java](/Users/ht/Desktop/notification-dispatcher/infrastructure/src/main/java/com/example/infrastructure/polling/NotificationArchiveService.java)
 
 동작:
 
@@ -263,12 +201,6 @@ notification:
 즉 detail 계열의 조회 중 evict는 stale cleanup 용도다.
 
 ## 캐시 성능 테스트
-
-원본 결과:
-
-- [summary.json](/Users/ht/Desktop/notification-dispatcher/results/cache-benchmark-r1/summary.json)
-- [summary.md](/Users/ht/Desktop/notification-dispatcher/results/cache-benchmark-r1/summary.md)
-- [run-cache-benchmark.sh](/Users/ht/Desktop/notification-dispatcher/scripts/run-cache-benchmark.sh)
 
 조건:
 
@@ -340,53 +272,9 @@ notification:
 
 ## Redis 모니터링
 
-현재 Redis 모니터링은 이미 붙어 있다.
-
-- Prometheus scrape:
-  - [prometheus.yml](/Users/ht/Desktop/notification-dispatcher/docker/prometheus/prometheus.yml)
-  - `job_name: redis`
-- exporter:
-  - [docker-compose.local.yml](/Users/ht/Desktop/notification-dispatcher/docker/docker-compose.local.yml)
-  - `notification-redis-exporter`
-- Grafana dashboard:
-  - [load-test.json](/Users/ht/Desktop/notification-dispatcher/docker/grafana/provisioning/dashboards/load-test.json)
-
-현재 바로 볼 수 있는 지표:
-
-1. `Redis Memory`
-   - `redis_memory_used_bytes`
-   - `redis_memory_used_peak_bytes`
-2. `Connected Clients`
-   - `redis_connected_clients`
-   - `redis_blocked_clients`
-3. `Commands/s`
-   - `rate(redis_commands_processed_total[1m])`
-4. `Keyspace Hit/Miss`
-   - `rate(redis_keyspace_hits_total[1m])`
-   - `rate(redis_keyspace_misses_total[1m])`
-
 현재 판단:
 
 1. 메모리 사용량은 unread/detail/list 캐시 추가 후 오버헤드를 보는 데 충분하다.
 2. `Commands/s`는 DB only 대비 Redis hit 시 Redis 부하가 얼마나 늘었는지 보는 기본 지표로 충분하다.
 3. `Connected/Blocked clients`는 캐시 조회 폭주나 연결 문제를 보는 데 충분하다.
 4. `Keyspace Hit/Miss`는 warm hit 비율이 실제로 올라가는지 보는 가장 직접적인 지표다.
-
-추가 권장 지표:
-
-1. 필요하면 `hit ratio`
-2. `evicted keys`
-
-즉 현재 단계에선 `memory`, `commands/s`, `clients`, `hit/miss`까지 보면 충분하고, 그 다음이 필요하면 `hit ratio`, `evicted keys`를 추가하면 된다.
-
-## 하지 않는 것
-
-1. `notification` 전체 목록 deep cursor 캐시
-2. unread count Redis `INCR/DECR` source-of-truth 모델
-3. cache stampede 대응
-
-이유:
-
-1. 현재는 `cache-aside + TTL + write 후 evict`면 충분하다.
-2. hot-key/read 폭주 구조가 아직 확인되지 않았다.
-3. 복잡도 대비 우선순위가 낮다.
