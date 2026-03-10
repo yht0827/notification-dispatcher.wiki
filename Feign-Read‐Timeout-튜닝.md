@@ -24,7 +24,7 @@ Feign `read-timeout` 값을 800 ms – 5 000 ms 범위에서 변경하며, 처�
 | 파라미터 | 값 |
 |---|---|
 | Retry | max-attempts = 3 |
-| Circuit Breaker | min-calls = 10, failure-rate = 50 % |
+| Circuit Breaker | min-calls = 20, failure-rate = 50% |
 | VU | 15 |
 | Warm-up / Measurement | 20 s / 60 s |
 | 초기화 | 매 run 전 queue purge + DB truncate |
