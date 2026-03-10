@@ -39,14 +39,13 @@
 
 | 영역 | 설정 |
 |---|---|
-| Rabbit Listener Virtual Thread | `listener-virtual-threads = true` |
 | Feign Read Timeout | 5,000ms |
 | Retry | max-attempts = 2, wait-duration = 200ms, exponential-backoff = false |
-| Circuit Breaker | min-calls = 20, failure-rate = 50%, wait-in-open = 10s |
+| Circuit Breaker | min-calls = 20, failure-rate = 30%, wait-in-open = 10s |
 | HikariCP | max-pool-size = 30 |
 | Outbox Poll | batch-size = 100 |
-| Rabbit Consumer | concurrency = 2, max-concurrency = 2, prefetch = 100, batch-listener = false |
-| Mock | `ALWAYS_DELAY 300 – 2,500ms`, failure disabled |
+| Rabbit Consumer | concurrency = 2, max-concurrency = 2, prefetch = 5, batch-listener = true |
+| Mock | `ALWAYS_DELAY 800 – 4,000ms`|
 
 ## 6. 측정 조건
 
