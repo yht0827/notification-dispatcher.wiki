@@ -1,8 +1,7 @@
 ## 1. 개요
 
 - Retry와 Circuit Breaker 파라미터를 개별 screening → 조합 비교 → 재검증 순서로 좁혀가며 최적 운영값을 결정한다. 
-- 이 실험의 목적은 최대 처리량 측정이 아니라 resilience 정책 차이를 분리해서 관찰하는 것이므로, 부하를 의도적으로 낮춰(VU 3) DB · HikariCP ·queue backlog 병목이 결과를 흐리지 않도록 했다.
-
+- 이 실험의 목적은 최대 처리량 측정이 아니라 resilience 정책 차이를 분리해서 관찰하는 것이다.
 
 ## 목적
 
