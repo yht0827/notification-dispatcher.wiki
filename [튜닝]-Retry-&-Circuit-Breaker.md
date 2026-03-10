@@ -34,11 +34,9 @@
 
 | 파라미터 | 값 |
 |---|---|
-| VU | 3 (resilience 정책 비교용 기준 부하) |
+| VU | 15 |
 | Warm-up / Measurement | 10s / 30s |
 | 초기화 | 매 run 전 queue purge + DB truncate |
-
-**VU 3을 쓴 이유:** 부하를 높이면 DB · HikariCP · queue backlog가 먼저 병목이 되어 retry · circuit 파라미터 차이가 묻힌다. VU 3이면 장애 주입(503)이 충분히 발생하면서도 회로 전이(CLOSED → OPEN → HALF_OPEN)와 backlog 변화를 깨끗하게 비교할 수 있다.
 
 ## 5. 시나리오 용어
 
