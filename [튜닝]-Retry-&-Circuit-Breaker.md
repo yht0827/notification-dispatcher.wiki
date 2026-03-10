@@ -3,15 +3,22 @@
 - Retry와 Circuit Breaker 파라미터를 개별 screening → 조합 비교 → 재검증 순서로 좁혀가며 최적 운영값을 결정한다. 
 - 이 실험의 목적은 최대 처리량 측정이 아니라 resilience 정책 차이를 분리해서 관찰하는 것이므로, 부하를 의도적으로 낮춰(VU 3) DB · HikariCP ·queue backlog 병목이 결과를 흐리지 않도록 했다.
 
+
+## 목적
+
+- 외부 채널 API의 일시 장애(`5xx`, timeout, external `429`)가 들어왔을 때 애플리케이션이 재시도와 서킷 브레이커로 얼마나 안정적으로 흡수하는지 본다.
+- 목표는 최대 TPS가 아니라, `WAIT` 적체와 tail latency를 통제하면서 최종 성공률을 유지하는 설정을 고르는 것이다.
+
+
 ## 2. 결론
 
-| 파라미터 | 운영 기본값 |
-|---|---|
-| Retry max-attempts | 2 |
-| Retry wait-duration | 200ms |
-| Circuit min-calls | 20 |
-| Circuit failure-rate-threshold | 50% |
-| Circuit wait-in-open-state | 10s |
+| 파라미터 | 값 | 선정 근거 |
+|---|---|---|
+| Retry max-attempts | 2 | 3과 TPS 동등, 조합 시 backlog 적음 |
+| Retry wait-duration | 200ms | 100 ms과 대등, 재시도 간격 여유 확보 |
+| Circuit min-calls | 20 | DLQ 0 · p99 안정 |
+| Circuit failure-rate-threshold | 50 % | 보호 수준과 처리량 균형 |
+| Circuit wait-in-open-state | 10s | TPS · p99 · recovery 모두 우세 |
 
 ## 3. 테스트 환경
 
