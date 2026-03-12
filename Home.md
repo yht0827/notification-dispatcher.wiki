@@ -32,19 +32,6 @@
 
 **결과:** 알림 저장 성공 = Outbox 존재 보장. Poller가 실패한 발행을 다음 주기에 재시도하므로 at-least-once 전달 보장.
 
-### Redis 캐시를 발송 경로에 적용하지 않음
-
-**배경:** 발송 경로에 캐시를 도입해 DB 조회를 줄이는 방안을 검토했다.
-
-**결정:** 적용하지 않는다.
-
-**이유:**
-- `Notification`은 발송 과정에서 `PENDING → SENDING → SENT/FAILED` 로 상태가 계속 바뀐다.
-- `@Version` 낙관적 락을 사용하므로 캐시 데이터와 DB 버전이 어긋나면 충돌이 발생한다.
-- 캐시 무효화 타이밍을 정확히 맞추기 어렵다.
-
-**대안:** 종결 상태(SENT/FAILED/CANCELED)가 확정된 알림에 한해 조회 경로에서 캐싱한다.
-
 ### 읽음 상태를 별도 테이블(notification_read_status)로 분리
 
 **배경:** `notification` 엔티티에 `is_read` / `read_at` 컬럼을 추가하는 방안을 검토했다.
