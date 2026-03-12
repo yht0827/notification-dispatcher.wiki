@@ -146,21 +146,10 @@ ALTER TABLE notification_group_archive DROP PARTITION p202601;
 ALTER TABLE notification_read_status_archive DROP PARTITION p202601;
 ```
 
-### 배치 컨슈머 전환
-
-```yaml
-# application.yml
-notification:
-  rabbitmq:
-    batch-listener-enabled: true   # 배치 모드
-    # batch-listener-enabled: false  # 단건 모드 (기본)
-```
 
 전환 후 앱 재시작 필요.
 
 ## 성능 테스트 결과
-
-> 상세 결과: [인덱스 벤치마크](../index.md) | [results/](../results/)
 
 ### 주요 튜닝 히스토리
 
