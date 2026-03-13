@@ -202,48 +202,7 @@ Optimistic Only는 충돌이 트랜잭션 종료 시점에 드러나는데, 그�
 
 ## 성능 개선 수치
 
-### Redis 캐시 도입 효과 (VU15, 20초 측정)
-
-| 엔드포인트 | 모드 | TPS | avg | p95 |
-|------------|------|----:|----:|----:|
-| Unread Count | DB only | 114.2 | 29.7ms | 36.8ms |
-| Unread Count | Redis warm hit | 130.2 | 13.2ms | 23.5ms |
-| Unread Count | **개선율** | **+14.0%** | **-55.6%** | **-36.1%** |
-| Group Detail | DB only | 115.2 | 27.6ms | 39.3ms |
-| Group Detail | Redis warm hit | 130.0 | 13.7ms | 22.2ms |
-| Group Detail | **개선율** | **+12.8%** | **-50.4%** | **-43.5%** |
-| Notification Detail | DB only | 116.3 | 26.9ms | 37.5ms |
-| Notification Detail | Redis warm hit | 129.4 | 14.2ms | 22.7ms |
-| Notification Detail | **개선율** | **+11.3%** | **-47.2%** | **-39.5%** |
-| Group List Latest 60 | DB only | 121.8 | 21.8ms | 31.9ms |
-| Group List Latest 60 | Redis warm hit | 130.6 | 13.4ms | 22.0ms |
-| Group List Latest 60 | **개선율** | **+7.2%** | **-38.5%** | **-31.0%** |
-
-- `Group Detail` 캐시 적중 시 Hikari Active: 22.2 → 2.8 (DB 커넥션 압박 대폭 감소)
-
-### RabbitMQ 배치 컨슈머 튜닝 결과 (VU15, random latency 25%@800~4000ms, failure 10%)
-
-| mode | concurrency | prefetch | TPS | p95 | p99 | DB write TPS | Hikari Active |
-|------|---:|---:|---:|---:|---:|---:|---:|
-| batch OFF | 5 | 20 | 22.940 | **642.0ms** | 710.6ms | 1242.9 | 15.86 |
-| batch ON | 2 | 1 | **23.732** | 762.4ms | 943.3ms | 1162.8 | 9.43 |
-| batch ON | 2 | 5 | 23.392 | 705.7ms | 801.6ms | **1312.4** | **6.57** |
-| batch ON | 2 | 100 | 23.452 | 666.8ms | 737.3ms | 1307.1 | 9.71 |
-
-**현재 기본값: `batch ON / concurrency=2 / prefetch=5`**
-- batch ON이 DB write TPS와 Hikari Active 균형 측면에서 유리
-- `prefetch=5`가 WAIT 잔량 0, DB write TPS, Hikari Active 모두 가장 균형적
-
-### 현재 시스템 처리량 기준선 (random latency baseline)
-
-| VU | TPS | p95 | Error Rate | k6 Exit |
-|---:|---:|---:|---:|---:|
-| 5 | 13.089 | 239.9ms | 0% | 0 |
-| 10 | 18.791 | 500.0ms | 0% | 0 |
-| 15 | 18.068 | 987.3ms | 0% | 0 |
-| 20 | 18.867 | 1316.1ms | 0% | 99 (한계) |
-
-VU15가 메인 스트레스 구간, VU20이 로컬 한계 구간. 병목은 외부 API 지연이고 Hikari pending=0으로 DB pool은 여유 있음.
+## aaa
 
 ## CI / 코드 커버리지
 
