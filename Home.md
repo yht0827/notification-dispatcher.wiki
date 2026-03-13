@@ -202,7 +202,7 @@ Optimistic Only는 충돌이 트랜잭션 종료 시점에 드러나는데, 그�
 
 ## 성능 개선 수치
 
-## aaa
+## 
 
 ## CI / 코드 커버리지
 
@@ -223,38 +223,6 @@ GitHub Actions (`push`: main / develop / feature*, `PR`: main / develop)
 | `infrastructure` | 60% |
 
 PR마다 Jacoco HTML 리포트가 아티팩트로 업로드된다.
-
-
-## 개발 가이드
-
-### 환경 설정
-
-```bash
-# 인프라 기동 (MySQL + Redis + RabbitMQ)
-make up
-
-# 앱 실행
-make run
-
-# 전체 (인프라 + 모니터링)
-make up-all
-```
-
-필수 환경변수
-
-| 변수 | 설명 |
-|------|------|
-| `DB_URL` | MySQL JDBC URL |
-| `DB_USERNAME` | DB 사용자 |
-| `DB_PASSWORD` | DB 비밀번호 |
-| `REDIS_HOST` | Redis 호스트 |
-| `REDIS_PORT` | Redis 포트 |
-
-### 새 채널 추가 방법
-
-1. `ChannelType` enum에 채널 값 추가
-2. `ChannelSender` 인터페이스 구현체 생성 (`@Component`)
-3. `ChannelSenderFactory`에 자동 등록됨 (생성자 주입 registry 패턴)
 
 
 ## 운영 런북
@@ -282,7 +250,7 @@ http://localhost:15672  # guest/guest
 | 매일 00:00 (`archive.cron`) | 만료 알림 archive 테이블로 이관 |
 | 매월 1일 00:05 (`archive.partition-cron`) | 다음 달 파티션 생성 + 12개월 초과 파티션 DROP |
 
-파티션 DROP 순서: S3 export → `DROP PARTITION`. 현재 S3는 NoOp(로그 출력만).
+파티션 DROP 순서: S3 export → `DROP PARTITION`
 
 수동으로 파티션을 DROP해야 할 경우:
 
