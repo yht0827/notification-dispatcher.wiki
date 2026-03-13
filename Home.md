@@ -26,7 +26,7 @@
 | 04 | [ERD](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-ERD-(Entity-Relationship-Diagram)) | 테이블 설계 및 파티션 구조 |
 | 05 | [아키텍처 결정](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%EC%95%84%ED%82%A4%ED%85%8D%EC%B2%98-%EA%B2%B0%EC%A0%95) | 아키텍처 선택 이유|
 | 06 | [성능 개선](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%EC%84%B1%EB%8A%A5-%EA%B0%9C%EC%84%A0) | 성능 개선 내역 |
-| 07 | [세부 설정 변경]() | 환경 튜닝 및 최적화  |
+| 07 | [시스템 안정성 및 설정 최적화]() | 커넥션 풀, 비동기 배치 및 장애 전파 방지를 위한 타임아웃/서킷 브레이커 최적화  |
 | 08 | [테스트](https://github.com/yht0827/notification-dispatcher/wiki/%5B%ED%85%8C%EC%8A%A4%ED%8A%B8%5D-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5-%EB%B0%8F-%EC%BB%A4%EB%B2%84%EB%A6%AC%EC%A7%80-%EB%AA%A9%ED%91%9C) | 테스트 전략 및 커버리지 |
 
 ### 시스템 아키텍처
