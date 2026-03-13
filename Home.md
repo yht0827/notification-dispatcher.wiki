@@ -11,6 +11,9 @@
 | 03 | [클래스 다이어그램](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%ED%81%B4%EB%9E%98%EC%8A%A4-%EB%8B%A4%EC%9D%B4%EC%96%B4%EA%B7%B8%EB%9E%A8) | 계층 구조 및 핵심 클래스 관계 |
 | 04 | [ERD](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-ERD-(Entity-Relationship-Diagram)) | 테이블 설계 및 파티션 구조 |
 | 05 | [아키텍처 결정](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%EC%95%84%ED%82%A4%ED%85%8D%EC%B2%98-%EA%B2%B0%EC%A0%95) | 헥사고날/메시지큐/분산락/Outbox/아카이브 선택 이유|
+| 06 | [성능 개선](https://github.com/yht0827/notification-dispatcher/wiki/%5B%ED%8A%9C%EB%8B%9D%5D-%EC%84%B1%EB%8A%A5-%EA%B0%9C%EC%84%A0) | 성능 개선 |
+
+
 
 ### 구현 목적
 
@@ -19,31 +22,6 @@
 1. **유실 없는 발송**: 알림 저장 성공 = 발송 시도 보장
 2. **중복 발송 방지**: 재시도·장애복구 상황에서도 외부 API는 1회만 호출
 3. **조회 성능 확보**: 발송 처리량이 늘어도 조회 응답시간이 급격히 늘어나지 않도록
-
-## 성능 개선 수치
-
-## 
-
-## CI / 코드 커버리지
-
-GitHub Actions (`push`: main / develop / feature*, `PR`: main / develop)
-
-| 단계 | 명령 |
-|------|------|
-| 빌드 + 테스트 + 커버리지 검증 | `./gradlew check` |
-| 집계 리포트 생성 | `./gradlew jacocoAggregateReport` |
-
-커버리지 임계값 (LINE 기준)
-
-| 모듈 | 임계값 |
-|------|--------|
-| `domain` | 80% |
-| `application` | 80% |
-| `api` | 70% |
-| `infrastructure` | 60% |
-
-PR마다 Jacoco HTML 리포트가 아티팩트로 업로드된다.
-
 
 ## 운영 런북
 
