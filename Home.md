@@ -20,39 +20,6 @@
 2. **중복 발송 방지**: 재시도·장애복구 상황에서도 외부 API는 1회만 호출
 3. **조회 성능 확보**: 발송 처리량이 늘어도 조회 응답시간이 급격히 늘어나지 않도록
 
-### 주요 기능
-
-| 기능 | 설명 |
-|------|------|
-| 알림 발송 | EMAIL / SMS / KAKAO 채널 지원, 단건 및 대량 발송 |
-| 비동기 파이프라인 | Transactional Outbox → RabbitMQ WORK 큐 |
-| 재시도 | WAIT 큐 TTL + DLX 라우팅 기반 지수 백오프 |
-| 중복 방지 | 멱등성 키 (요청 레벨) + Redis 분산 락 (처리 레벨) |
-| 읽음 처리 | 개별 / 그룹 단위 읽음 처리 |
-| 아카이빙 | 만료 알림을 월별 RANGE 파티션 archive 테이블로 이관, 12개월 경과 파티션 자동 DROP |
-
-### 모듈 구조
-
-| 모듈 | 역할 |
-|------|------|
-| `domain` | 핵심 도메인 모델, 비즈니스 규칙 |
-| `application` | 유스케이스, Port 인터페이스 |
-| `infrastructure` | RabbitMQ / Redis / MySQL / Feign 어댑터 |
-| `api` | REST API 컨트롤러 |
-| `app` | 실행 진입점, 설정 통합 |
-| `mock` | 채널 발송 외부 API Mock 서버 (로컬/테스트 전용) |
-
-```
-api → application → domain
-infrastructure → application → domain
-app → (all)
-mock  (독립 실행)
-```
-
-- `domain`은 어떤 모듈도 의존하지 않는다.
-- `application`은 `infrastructure`를 모른다 (Port/Adapter 분리).
-
-
 ## 성능 개선 수치
 
 ## 
