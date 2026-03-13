@@ -49,8 +49,7 @@ http://localhost:15672  # guest/guest
 | 매일 00:00 (`archive.cron`) | 만료 알림 archive 테이블로 이관 |
 | 매월 1일 00:05 (`archive.partition-cron`) | 다음 달 파티션 생성 + 12개월 초과 파티션 DROP |
 
-파티션 DROP 순서: S3 export → `DROP PARTITION`
-
+파티션 DROP 순서: S3 export → `DROP PARTITION`.
 수동으로 파티션을 DROP해야 할 경우:
 
 ```sql
@@ -58,5 +57,77 @@ ALTER TABLE notification_archive DROP PARTITION p202601;
 ALTER TABLE notification_group_archive DROP PARTITION p202601;
 ALTER TABLE notification_read_status_archive DROP PARTITION p202601;
 ```
+
+### Outbox 적체 대응
+
+`outbox` 테이블에 PENDING 건이 계속 쌓이면 Poller가 발행을 못 따라가고 있거나 RabbitMQ 연결에 문제가 있는 것이다.
+
+```sql
+-- PENDING 건수 및 가장 오래된 항목 확인
+SELECT status, COUNT(*) AS cnt, MIN(created_at) AS oldest
+FROM outbox
+GROUP BY status;
+```
+
+| 상황 | 원인 | 조치 |
+|------|------|------|
+| PENDING 건수가 계속 증가 | RabbitMQ 연결 불량 | RabbitMQ Management UI에서 연결 상태 확인 |
+| PENDING 건수가 일정 수준에서 유지 | Poller 처리 속도 < 발송 속도 | `outbox.batch-size` 상향 또는 인스턴스 증설 |
+| 특정 시점 이후 급증 | 배포 직후 앱 재시작 지연 | 로그 확인 후 Poller 정상 동작 대기 |
+
+### WAIT 큐 적체 대응
+
+WAIT 큐(`notification.wait`) 메시지가 줄지 않으면 외부 API가 지속적으로 실패하고 있거나 재시도 지연이 너무 긴 것이다.
+
+```bash
+# RabbitMQ Management UI
+http://localhost:15672
+# Queues → notification.wait → Messages 확인
+# Queues → notification.dlq → Messages 확인 (max-retry 도달 건)
+```
+
+| 상황 | 조치 |
+|------|------|
+| 외부 API 장애 | 장애 복구까지 대기. WAIT TTL이 만료되면 WORK로 자동 복귀 |
+| 재시도 한도 초과 DLQ 급증 | 외부 API 상태 확인 후 DLQ 메시지 일괄 재발행 |
+| WAIT 잔량이 0으로 수렴하지 않음 | `max-retry-count` 및 `retry-base-delay-millis` 설정 검토 |
+
+### Redis 분산 락 강제 해제
+
+앱이 비정상 종료된 경우 `dispatch-lock:{notificationId}` 키가 남아 해당 알림이 영구적으로 처리되지 않을 수 있다. 락 TTL(기본 5분) 이후 자동 만료되지만, 즉시 해제해야 할 때는 아래 명령을 사용한다.
+
+```bash
+# 특정 알림 락 확인
+redis-cli GET dispatch-lock:{notificationId}
+
+# 강제 해제
+redis-cli DEL dispatch-lock:{notificationId}
+
+# 전체 dispatch-lock 키 목록 (잠금 현황 파악)
+redis-cli KEYS "dispatch-lock:*"
+```
+
+> 락 강제 해제 후 해당 알림이 중복 발송되지 않는지 `notification` 테이블의 `status`를 확인한다.
+
+### PENDING 알림 수동 진단
+
+`NotificationRecoveryPoller`가 5분 주기로 일정 시간(`recovery.threshold-minutes`, 기본값 설정 참조) 이상 PENDING 상태인 알림을 자동으로 WORK 큐에 재발행한다. 자동 복구가 동작하지 않는다면 아래 쿼리로 상태를 확인한다.
+
+```sql
+-- threshold 이상 PENDING 상태인 알림 확인 (예: 10분 초과)
+SELECT id, group_id, receiver, created_at, updated_at
+FROM notification
+WHERE status = 'PENDING'
+  AND created_at < NOW() - INTERVAL 10 MINUTE
+ORDER BY created_at ASC
+LIMIT 50;
+```
+
+| 상황 | 조치 |
+|------|------|
+| RecoveryPoller 로그에 복구 완료 메시지 없음 | RabbitMQ 연결 및 `outbox` 적체 먼저 확인 |
+| PENDING 건이 회수되지 않고 계속 누적 | `recovery.threshold-minutes` 설정 확인, Poller 정상 실행 여부 로그 점검 |
+| PENDING → WORK 재발행 후에도 SENT 안 됨 | 분산 락 잔존 여부 확인 후 강제 해제 |
+
 
 
