@@ -2,6 +2,16 @@
 
 > 알림 발송 요청을 비동기 파이프라인(Outbox + RabbitMQ)으로 처리하는 멀티 모듈 Spring Boot 프로젝트.
 
+### 문서
+
+| # | 문서 | 설명 |
+|---|------|------|
+| 01 | [요구사항 정의서](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%EC%9A%94%EA%B5%AC%EC%82%AC%ED%95%AD-%EC%A0%95%EC%9D%98%EC%84%9C) | API 명세, 상태 전이, 비동기 처리 규칙 |
+| 02 | [시퀀스 다이어그램](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%EC%8B%9C%ED%80%80%EC%8A%A4-%EB%8B%A4%EC%9D%B4%EC%96%B4%EA%B7%B8%EB%9E%A8) | 주요 런타임 흐름 (발송/읽음/아카이브) |
+| 03 | [클래스 다이어그램](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%ED%81%B4%EB%9E%98%EC%8A%A4-%EB%8B%A4%EC%9D%B4%EC%96%B4%EA%B7%B8%EB%9E%A8) | 계층 구조 및 핵심 클래스 관계 |
+| 04 | [ERD](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-ERD-(Entity-Relationship-Diagram)) | 테이블 설계 및 파티션 구조 |
+| 05 | [아키텍처 결정](https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%84%A4%EA%B3%84%5D-%EC%95%84%ED%82%A4%ED%85%8D%EC%B2%98-%EA%B2%B0%EC%A0%95) | 헥사고날/메시지큐/분산락/Outbox/아카이브 선택 이유|
+
 ### 구현 목적
 
 실시간성보다 **신뢰성**이 중요한 알림 발송 도메인에서, 세 가지 문제를 해결하는 것이 목표다.
@@ -42,163 +52,6 @@ mock  (독립 실행)
 - `domain`은 어떤 모듈도 의존하지 않는다.
 - `application`은 `infrastructure`를 모른다 (Port/Adapter 분리).
 
-
-## 아키텍처 결정
-
-### 헥사고날 아키텍처
-
-초기에 Controller → Service → Repository 3계층으로 시작하면 인프라 기술(RabbitMQ, Redis, JPA)이 비즈니스 로직에 직접 섞인다. 외부 API 연동이나 메시지 큐를 바꿀 때마다 서비스 코드까지 건드려야 한다.
-
-`Port/Adapter` 구조는 이 문제를 경계로 잘라낸다.
-- `domain`: 외부 의존 없는 순수 비즈니스 로직
-- `application`: 유스케이스 + Port 인터페이스만 정의 (구현은 모른다)
-- `infrastructure`: Port 구현체 (JPA, Redis, RabbitMQ, Feign)
-
-인프라 기술을 교체할 때 `infrastructure` 어댑터만 수정하면 된다. `domain` / `application`은 Spring 없이 단위 테스트가 가능하고, 의존 방향이 항상 안쪽(domain)으로 향해 순환 의존이 생기지 않는다.
-
-
-### 메시지 큐 도입
-
-알림 발송 API가 외부 채널 API를 동기 호출하면 외부 API 지연(수초)이 응답시간에 그대로 붙는다. 외부 API 장애 시 알림이 통째로 누락되고, 대량 발송에선 DB + 외부 API를 동시에 처리하니 확장도 어렵다.
-
-저장은 동기(DB), 발송은 비동기(RabbitMQ)로 분리하면 API 응답시간이 외부 채널 속도와 무관해진다. 외부 API가 죽어도 WAIT 큐에서 재시도하고, consumer 수를 늘려 발송 처리량을 독립적으로 조정할 수 있다.
-
-### Redis Stream vs Kafka vs RabbitMQ
-
-| 항목 | Redis Stream | Kafka | RabbitMQ |
-|------|-------------|-------|----------|
-| 운영 복잡도 | 낮음 | 높음 | 중간 |
-| 재시도/DLQ | 직접 구현 | 직접 구현 | 기본 제공 |
-| 메시지 라우팅 | 제한적 | 제한적 | Exchange/Binding 유연 |
-| 지연 전달(TTL) | 별도 구현 | 별도 구현 | TTL + DLX로 기본 지원 |
-| 적합 규모 | 소규모 | 대용량 스트리밍 | 중간 규모 태스크 처리 |
-
-Kafka는 대용량 이벤트 스트리밍에 강하지만, 알림처럼 건당 처리 + 재시도 + DLQ가 핵심인 태스크 큐 용도엔 운영 복잡도 대비 이점이 크지 않다. Zookeeper/KRaft 운영, offset 관리, Consumer Group 설계까지 따라온다.
-
-Redis Stream은 이미 분산 락으로 Redis를 쓰고 있어서, Redis가 죽으면 발송 파이프라인 전체가 멈추는 단일 장애점이 된다. WAIT 큐 TTL 지연 전달도 별도 구현이 필요하다.
-
-RabbitMQ를 고른 이유는 간단하다. Exchange → Queue 라우팅으로 WORK / WAIT / DLQ 큐 분리가 선언적으로 구성되고, TTL + DLX 조합으로 지연 재시도를 추가 코드 없이 쓸 수 있다. at-least-once + manual ACK로 메시지 유실도 막는다.
-
-### WORK / WAIT / DLQ 큐 분리
-
-단일 큐만 쓰면 실패한 메시지를 재시도하는 동안 뒤에 있는 정상 메시지가 차단된다(Head-of-line blocking). 세 큐로 역할을 나눠서 해결한다.
-
-```
-WORK 큐 ──────────────────────────────────────────────────────────────
-  처리 성공         → ACK (완료)
-  retryable 실패    → WAIT 큐로 발행 (재시도 대기) + ACK
-  non-retryable 실패 → DLQ로 발행 + ACK
-
-WAIT 큐 (TTL 설정)
-  TTL 만료          → DLX 라우팅 → WORK 큐로 자동 복귀 (재시도)
-
-DLQ
-  수동 확인 / 재발행 / 폐기
-```
-
-| 큐 | 역할 |
-|----|------|
-| WORK | 현재 처리 중인 메시지 |
-| WAIT | 지수 백오프 재시도 대기 (TTL 만료 후 WORK로 복귀) |
-| DLQ | 복구 불가 메시지 격리, 수동 처리 |
-
-### Transactional Outbox
-
-알림 저장(DB) 후 RabbitMQ 발행을 별도로 하면 그 사이에 앱이 죽을 때 메시지가 유실된다. 반대로 RabbitMQ 발행 후 DB 저장이 실패하면 발송은 됐는데 기록이 없는 상태가 된다.
-
-동일 DB 트랜잭션에 `outbox` 테이블을 함께 저장해서 이 구간을 없앤다. `OutboxPoller`가 PENDING outbox를 폴링해 WORK 큐로 발행 후 PUBLISHED로 업데이트한다. 알림 저장 성공 = Outbox 존재 보장이고, 앱 재시작 후 Poller가 미발행 Outbox를 재처리하므로 at-least-once 전달이 유지된다.
-
-**Outbox 배치 크기 튜닝 결과:**
-
-| batch-size | TPS | p95 | p99 | WAIT 잔량 |
-|---:|---:|---:|---:|---:|
-| 100 | 18.032 | 921.9ms | 1120.3ms | 0 |
-| 200 | 19.207 (+6.5%) | 888.8ms (-3.6%) | 1682.5ms | 2 |
-
-`200`은 처리량은 높지만 tail latency와 큐 적체 안정성에서 `100`이 낫다. **현재 기본값: `batch-size=100`**
-
-### 읽음 상태를 별도 테이블로 분리한 이유
-
-`notification` 테이블에 `is_read` / `read_at` 컬럼을 추가하는 방안을 검토했다.
-
-`Notification`이 SENT/FAILED 종결 상태가 되면 이후 불변이라 캐싱이 가능한데, `is_read`를 같이 두면 읽음 처리 때마다 캐시를 무효화해야 한다. 읽음 여부는 UI 관심사고 발송 결과는 도메인 관심사라는 것도 이유 중 하나다. `notification_read_status` 테이블만 별도 인덱스 전략을 가져갈 수 있다는 점도 마찬가지다.
-
-### Redis 분산 락
-
-RabbitMQ at-least-once + consumer 다중 인스턴스 환경에서 동일 `notificationId` 메시지가 여러 worker에게 동시에 전달될 수 있다.
-
-**전략 비교 결과 (실제 테스트):**
-
-| 전략 | DB 정합성 | 외부 발송 중복 | 판정 |
-|------|-----------|--------------|------|
-| Optimistic Only | 수렴 | 동시 2회 발생 | **미채택** |
-| 분산 락 + Optimistic | 수렴 | 1회 | **현재 기준선** |
-| Pessimistic | 수렴 | 1회 | 조건부 대안 |
-
-Optimistic Only는 충돌이 트랜잭션 종료 시점에 드러나는데, 그때는 이미 외부 API 호출이 끝난 뒤라 중복을 막을 수 없다. 분산 락은 처리 입구에서 same-key 경쟁을 차단해 외부 발송 중복을 방지한다.
-
-**확장 검증:**
-
-| 동시 시도 수 | 외부 발송 횟수 | 최종 상태 |
-|---:|---:|---|
-| 10 | **1회** | SENT 1건 |
-| 20 | **1회** | SENT 1건 |
-| 50 | **1회** | SENT 1건 |
-
-실 서버 2대 end-to-end 반복 검증 5/5 통과 (외부 발송 1회, 큐 잔량 0). 락 TTL: 5분 (발송 지연 최대치 고려), 처리 완료 후 명시적 해제.
-
-
-### 멱등성 키 (요청 레벨 중복 방지)
-
-분산 락이 **처리 레벨** 중복을 막는다면, 멱등성 키는 **요청 레벨** 중복을 막는다. 동일 알림 발송 요청이 네트워크 재시도 등으로 API에 두 번 들어와도 알림이 한 번만 생성되어야 한다.
-
-- `notification_group` 테이블에 `idempotency_key` UNIQUE 제약
-- 충돌 시 `REQUIRES_NEW` 트랜잭션 안에서 기존 결과를 조회해 반환
-
-
-### 이벤트 분리 (OutboxEventListener)
-
-`NotificationWriteService`에서 알림을 저장한 뒤 RabbitMQ를 직접 호출하지 않는다. 도메인 이벤트를 발행하고 `OutboxEventListener`가 수신해 Outbox를 저장하는 구조다.
-
-서비스 코드가 메시징 인프라를 참조하지 않아 도메인 로직이 오염되지 않고, 이벤트 발행 → Outbox 저장 흐름이 명확히 분리되어 테스트가 쉽다. 나중에 이벤트 수신자를 추가할 때도 서비스 코드 수정 없이 리스너만 붙이면 된다.
-
-
-### 인덱스 전략
-
-| 테이블 | 인덱스 | 이유 |
-|--------|--------|------|
-| `notification` | `(notification_group_id)` | 그룹별 알림 조회 |
-| `notification` | `(status, created_at)` | 아카이브 대상 조회 |
-| `notification_group` | `(client_id, created_at DESC)` | 요청자별 최신 그룹 목록 |
-| `notification_read_status` | `(notification_id)` | 알림별 읽음 상태 조회 |
-| `outbox` | `(status, created_at)` | PENDING outbox 폴링 |
-
-인덱스 없이 `notification_group`을 `client_id` + 날짜 범위로 조회하면 full scan이 발생한다. `(client_id, created_at)` 복합 인덱스로 range scan으로 전환한다.
-
-
-### 커서 페이징
-
-그룹 목록 조회(`GET /api/v1/notifications/groups`)는 무한 스크롤 성격의 더보기 API다.
-
-**100,000건 기준 실측 비교:**
-
-| 방식 | 조건 | 실행 시간 | 스캔 rows |
-|------|------|----------:|----------:|
-| offset | OFFSET 1000 | 1.47ms | 2,143건 전체 |
-| cursor | id < cursor (1000번째) | **0.03ms** | **47건** |
-
-깊은 페이지에서 cursor가 offset 대비 약 **40배 빠르다**. `no-paging`은 기준선으로만 사용, 실제 운영은 불가.
-
-### 아카이브
-
-메인 테이블에 수개월치 완료된 알림이 쌓이면 조회 성능이 떨어지고, `DELETE` 대량 실행 시 락 경합이 생긴다.
-
-만료 알림(7일 경과 + 종결 상태)을 archive 테이블로 이관하고 메인에서 physical delete한다. archive 테이블만 월별 RANGE 파티션을 적용한다. `DROP PARTITION`은 `DELETE`보다 수백 배 빠르고 락 경합이 없다. 메인 테이블은 최근 데이터만 남아 인덱스 효율이 유지되고, 파티션 단위로 S3 export → DROP 순서를 강제해 데이터 손실 없이 삭제할 수 있다 (현재 S3는 `NoOpArchiveStorage`).
-
-**데이터 수명주기:**
-```
-메인 테이블 ──7일──▶ archive 파티션(DB) ──12개월──▶ S3 장기 보관(미구현) ──▶ DROP
-```
 
 ## 성능 개선 수치
 
