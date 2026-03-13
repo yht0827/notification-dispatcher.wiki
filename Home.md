@@ -28,12 +28,12 @@
 
 ### 시스템 아키텍처
 
-![시스템 아키텍처](ttps://github.com/user-attachments/assets/b18638f4-5912-4164-b5e8-f23272ea3f43)
-
+![시스템 아키텍처](https://github.com/user-attachments/assets/d99325d2-77d7-4f59-9027-0aecbf125407)
 
 ### 비동기 발송 파이프라인
 
-![비동기 발송 파이프라인](https://github.com/user-attachments/assets/d99325d2-77d7-4f59-9027-0aecbf125407)
+![비동기 발송 파이프라인](https://github.com/user-attachments/assets/71f86aa4-65ba-48b5-9f4d-fff42b2fa5f1)
+
 
 
 ### 구현 목적
