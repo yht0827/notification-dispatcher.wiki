@@ -4,15 +4,17 @@
 
 ### 기술 스택
 
-- ![Java](https://img.shields.io/badge/Java-17-007396?logo=java)
-- ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.2-6DB33F?logo=spring%20boot&logoColor=6DB33F)
-- ![MySQL](https://img.shields.io/badge/MySQL-8.0.32-4479A1?logo=mysql&logoColor=4479A1)
-- ![Redis](https://img.shields.io/badge/Redis-7.2.4-DC382D?logo=redis&logoColor=white)
-- ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3.13.0-FF6600?logo=rabbitmq&logoColor=white)
-- ![Gradle](https://img.shields.io/badge/Gradle-8.5-02303A?logo=gradle&logoColor=02303A)
-- ![JUnit](https://img.shields.io/badge/JUnit-5-25A162?logo=junit&logoColor=white)
-- ![JaCoCo](https://img.shields.io/badge/JaCoCo-_-FF4088)
-- ![Docker](https://img.shields.io/badge/Docker-24.0.2-2496ED?logo=docker&logoColor=white)
+| 카테고리 | 기술 | 버전 |
+|----------|------|------|
+| Language | Java | 21 |
+| Framework | Spring Boot | 3.5.12 |
+| Database | MySQL | 8.0.32 |
+| Cache / Lock | Redis | 7.2.4 |
+| Message Broker | RabbitMQ | 3.13.0 |
+| Build | Gradle | 8.5 |
+| Test | JUnit 5 / JaCoCo | - |
+| Container | Docker | 24.0.2 |
+| Load Test | K6 | - |
 
 ### 문서
 
