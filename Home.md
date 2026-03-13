@@ -26,6 +26,16 @@
 | 06 | [성능 개선](https://github.com/yht0827/notification-dispatcher/wiki/%5B%ED%8A%9C%EB%8B%9D%5D-%EC%84%B1%EB%8A%A5-%EA%B0%9C%EC%84%A0) | 성능 개선 수치 |
 | 07 | [테스트](https://github.com/yht0827/notification-dispatcher/wiki/%5B%ED%85%8C%EC%8A%A4%ED%8A%B8%5D-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5-%EB%B0%8F-%EC%BB%A4%EB%B2%84%EB%A6%AC%EC%A7%80-%EB%AA%A9%ED%91%9C) | 테스트 전략 및 커버리지 |
 
+### 시스템 아키텍처
+
+![시스템 아키텍처](ttps://github.com/user-attachments/assets/b18638f4-5912-4164-b5e8-f23272ea3f43)
+
+
+### 비동기 발송 파이프라인
+
+![비동기 발송 파이프라인](https://github.com/user-attachments/assets/d99325d2-77d7-4f59-9027-0aecbf125407)
+
+
 ### 구현 목적
 
 실시간성보다 **신뢰성**이 중요한 알림 발송 도메인에서, 세 가지 문제를 해결하는 것이 목표다.
