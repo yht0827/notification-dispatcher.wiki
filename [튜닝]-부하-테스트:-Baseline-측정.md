@@ -1,129 +1,70 @@
 ## 1. 개요
 
-- 모든 후속 실험의 기준선(baseline)을 확보하기 위한 테스트다. 
+- 모든 후속 실험의 기준선(baseline)을 확보하기 위한 테스트다.
 - Mock은 성공 시나리오(800 – 4,000ms 지연, 실패 없음)로 고정하고, VU만 단계적으로 올려 시스템의 포화 지점을 식별한다.
 
 ## 2. 테스트 환경
 
 | 항목 | 값 |
-|---|---|
-| 머신 | Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 |
-| JDK | OpenJDK Corretto 25.0.1 LTS |
-| Docker | 28.5.2 · Compose v2.40.3 |
-| 실행 구성 | 로컬 단일 머신 (k6 · app · mock · MySQL · Redis · RabbitMQ · Prometheus · Grafana) |
+| --- | --- |
+| 인프라 | AWS `c6i.large` EC2 |
+| 실행 구성 | `app + MySQL + Redis + RabbitMQ + mock` |
+| 아키텍처 | `async`, `batch consumer` |
+| mock 모드 | 기본 `RANDOM` |
+| 측정 시간 | `60s` |
+| k6 sleep | `0.5s` |
+| 수신자 수 | `RECEIVER_COUNT=1` |
 
-## 3. 공통 원칙
+## 기준 설정
 
-1. **OFAT** — 한 번에 하나의 변수만 변경한다.
-2. VU와 duration을 고정한 상태에서 비교한다.
-3. 매 run 시작 전 `WORK / WAIT / DLQ purge` + DB truncate를 수행하고, queue·DB 모두 0건임을 확인한 뒤 측정을 시작한다.
-4. 실패한 run은 성공 집계에 섞지 않고 `FAILED` + 원인 1줄로 별도 기록한다.
-5. 설정 스냅샷, 시작·종료 epoch, queue depth, DB 상태를 함께 저장한다.
-6. Screening은 warm-up 20s + measure 60s, 최종 확인은 더 길게 잡는다.
+baseline을 잡을 때 고정한 값은 아래와 같다.
 
-## 4. 공통 기록 항목
+| 항목 | 값 |
+| --- | --- |
+| Consumer | `batch-listener-enabled=true` |
+| Concurrency | `2`로 시작해 이후 `6`까지 확장 |
+| Prefetch | `5`로 시작해 이후 `10` 채택 |
+| Hikari | `30` |
+| Outbox | `100 / 1000` |
 
-| 항목 | 기준 |
-|---|---|
-| TPS | `http_reqs.rate` |
-| 지연 | p95 · p99 · p99.9 |
-| 에러율 | `http_req_failed.value` |
-| DB | HikariCP active / pending, `Threads_running`, slow queries |
-| CPU | App process / system CPU, MySQL container CPU |
-| Queue | WORK / WAIT / DLQ — ready / unacked |
-| Run 상태 | `PASS` / `FAILED` + 실패 원인 |
-| 메타데이터 | start / end epoch, 설정 스냅샷, mock 모드 |
+## 측정 원칙
 
-## 5. 권장 시작값
+- 한 번에 하나의 값만 바꾼다.
+- 각 run 시작 전 `WORK / WAIT / DLQ purge`와 DB 정리를 수행한다.
+- `RPS`, `p95/p99/p99.9`, 실패율, `work queue max`, `Hikari Pending`을 공통 지표로 쓴다.
+- stress 성격의 high-VU 결과는 baseline과 분리해서 해석한다.
 
-| 영역 | 설정 |
-|---|---|
-| Feign Read Timeout | 5,000ms |
-| Retry | max-attempts = 2, wait-duration = 200ms, exponential-backoff = false |
-| Circuit Breaker | min-calls = 20, failure-rate = 30%, wait-in-open = 10s |
-| HikariCP | max-pool-size = 30 |
-| Outbox Poll | batch-size = 100 |
-| Rabbit Consumer | concurrency = 2, max-concurrency = 2, prefetch = 5, batch-listener = true |
-| Mock | `ALWAYS_DELAY 800 – 4,000ms`|
+## Baseline 결과
 
-## 6. 측정 조건
+| VU | RPS | 평균 | p95 | p99.9 | `work queue max` | `Hikari Pending max` | 해석 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `10` | `18.05/s` | `50.27ms` | `120.33ms` | `527.77ms` | `1706` | `0` | tuning baseline |
+| `30` | `49.05/s` | `108.45ms` | `313.23ms` | `1008.56ms` | `5339` | `0` | 안정 운영 범위 |
+| `50` | `77.45/s` | `140.37ms` | `368.27ms` | `1281.31ms` | `8269` | `6` | 피크 허용 범위 |
+| `60` | `84.36/s` | `203.83ms` | `503.67ms` | `1293.92ms` | `9152` | `24` | `p95` 기준 초과 |
 
-| 파라미터 | 값 |
-|---|---|
-| Queue / DB 초기화 | WORK · WAIT · DLQ purge + outbox · notification · notification_group truncate |
-| 사전 검증 | queue-before = 0, db-before = 0 확인 |
-| Warm-up | 20s |
-| Measurement | 60s |
-| k6 sleep | 0.2s |
+### High-VU 참고값
 
-## 7. 결과
-#### 응답 지표
+| VU | p95 | 실패율 | `work queue max` | `Hikari Pending max` | 해석 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `80` | `414.03ms` | `0.75%` | `7065` | `8` | high-load |
+| `120` | `712.29ms` | `0.99%` | `8277` | `42` | 첫 변곡점 |
+| `180` | `1535.80ms` | `1.35%` | `8722` | `98` | degradation |
+| `240` | `2783.04ms` | `3.17%` | `5233` | `131` | collapse 성격 |
+| `300` | `2270.77ms` | `4.40%` | `6611` | `120` | 운영 불가 |
 
-| Metric | VU5 | VU10 | VU15 | VU20 |
-|--------|-----|------|------|------|
-| k6 Exit | 0 | 0 | 0 | 99 |
-| TPS | 13.633 | 20.047 | 20.534 | 20.278 |
-| p95 | 225.3ms | 508.8ms | 762.6ms | 1159.1ms |
-| p99 | 242.3ms | 845.0ms | 1592.3ms | 1302.7ms |
-| p99.9 | 256.1ms | 1213.9ms | 2215.6ms | 1639.3ms |
-| Error Rate | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+## 기준 해석
 
-#### 런타임 / Queue
+- `VU=10`은 후속 설정 비교용 baseline으로 가장 적절했다.
+- `VU=30`은 steady-state 운영 구간으로 보기 좋다.
+- `VU=50`은 피크 허용 범위로 쓸 수 있지만 후단 pressure가 뚜렷해진다.
+- `VU=60`부터는 `p95` 기준을 넘겨 baseline보다는 상한 확인용 구간으로 보는 게 맞다.
 
-| Metric | VU5 | VU10 | VU15 | VU20 |
-|--------|-----|------|------|------|
-| Hikari Active | 4.000 | 8.692 | 13.692 | 19.000 |
-| Hikari Pending | 0.000 | 0.000 | 0.000 | 0.000 |
-| Threads Running | 4.077 | 6.846 | 9.615 | 14.154 |
-| CPU (app / sys) | 0.052 / 0.533 | 0.076 / 0.864 | 0.077 / 0.977 | 0.076 / 0.990 |
-| Queue Ready (WORK / WAIT / DLQ) | 29352 / 0 / 0 | 42340 / 0 / 0 | 45841 / 0 / 0 | 47156 / 0 / 0 |
+## 최종 기준
 
-### 보조 DB 진단 표
+이후 튜닝 문서에서 사용한 기준은 아래와 같다.
 
-#### 연결 / Lock
-
-| Metric | VU5 | VU10 | VU15 | VU20 |
-|--------|-----|------|------|------|
-| Threads Connected | 18.000 | 23.846 | 27.077 | 31.000 |
-| Slow Queries / s | 0.000 | 0.000 | 0.000 | 0.000 |
-| Row Lock Waits / s | 0.0149 | 0.0000 | 0.0000 | 0.0126 |
-| Deadlocks / 1m max | 0.0 | 0.0 | 0.0 | 0.0 |
-| Table Locks Waited / 1m max | 0.0 | 0.0 | 0.0 | 0.0 |
-
-#### DB CPU / I/O
-
-| Metric | VU5 | VU10 | VU15 | VU20 |
-|--------|-----|------|------|------|
-| MySQL CPU | 0.718 | 2.438 | 3.974 | 5.029 |
-| Disk Read B/s | 663561 | 478518 | 461576 | 467400 |
-| Disk Write B/s | 6174514 | 11825699 | 8523912 | 7116538 |
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#3498db'}}}}%%
-xychart-beta
-    title "Current Winner Baseline: VU vs TPS"
-    x-axis ["VU5", "VU10", "VU15", "VU20"]
-    y-axis "TPS" 12 --> 22
-    line [13.633, 20.047, 20.534, 20.278]
-```
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#e74c3c'}}}}%%
-xychart-beta
-    title "Current Winner Baseline: VU vs p95"
-    x-axis ["VU5", "VU10", "VU15", "VU20"]
-    y-axis "p95 (ms)" 0 --> 1300
-    line [225.3, 508.8, 762.6, 1159.1]
-```
-
-## 8. 해석
-- `VU10 -> VU15` 구간까지는 TPS가 `20 req/s` 전후로 유지되고, Hikari pending도 `0`이라 pool 부족 신호는 없다.
-- `VU20`에서는 에러는 `0`이지만 `p95=1159.1ms`로 threshold를 넘겨 `k6_exit=99`로 기록됐다. 즉 현재 winner 설정 기준 baseline의 tail latency 한계 구간은 `VU20`에 가깝다.
-- `VU20`에서도 `Slow Queries`, `Deadlocks`, `Table Locks Waited`는 `0`이다. 성능 저하는 쿼리 실패보다는 동시 처리량 증가에 따른 응답 지연 축에 가깝다.
-
-
-## 9. 결론
--  운영/비교 기준은 VU10~15
--  VU20은 한계 확인용 구간
-
+- baseline 비교값: `VU=10`
+- tuning workload: `VU=50`
+- upper bound 확인: `VU=60`
+- high-VU stress: `VU=80+`
