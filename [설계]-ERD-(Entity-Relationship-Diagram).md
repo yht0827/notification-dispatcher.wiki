@@ -1,3 +1,20 @@
+# ERD (Entity Relationship Diagram)
+
+## 목차
+
+- [메인 테이블 ERD](#메인-테이블-erd)
+- [아카이브 테이블 ERD](#아카이브-테이블-erd)
+- [핵심 관계 설명](#핵심-관계-설명)
+- [테이블 상세](#테이블-상세)
+  - [notification_group](#notification_group)
+  - [notification](#notification)
+  - [notification_read_status](#notification_read_status)
+  - [outbox](#outbox)
+  - [아카이브 테이블](#아카이브-테이블)
+- [운영 관점 체크포인트](#운영-관점-체크포인트)
+
+---
+
 ## 메인 테이블 ERD
 
 ```mermaid
