@@ -65,9 +65,9 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
 ## 5. 구간별 해석
 
 ### 10 → 20: 가장 큰 개선 구간
-<img width="600" height="300" alt="스크린샷 2026-03-17 11 53 29" src="https://github.com/user-attachments/assets/90e00111-3208-4766-b610-6face7cb0d3a" />
-<img width="600" height="300" alt="스크린샷 2026-03-17 11 54 13" src="https://github.com/user-attachments/assets/ae932d00-3a9c-4cc6-bd50-f2d4df708d74" />
 
+<img width="600" height="300" alt="스크린샷 2026-03-17 11 53 29" src="https://github.com/user-attachments/assets/90e00111-3208-4766-b610-6face7cb0d3a" /> 
+<img width="600" height="300" alt="스크린샷 2026-03-17 11 54 13" src="https://github.com/user-attachments/assets/ae932d00-3a9c-4cc6-bd50-f2d4df708d74" />
 RPS가 82 → 89로 상승하고, Pending이 16 → 3으로 급감했다. Pool=10에서는 커넥션 부족으로 대기가 빈번하게 발생하고 있었다.
  
 ### 20 → 30: Tail Latency 안정화
