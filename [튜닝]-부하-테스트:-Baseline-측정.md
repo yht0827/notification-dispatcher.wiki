@@ -6,14 +6,16 @@
 ## 2. 테스트 환경
 
 | 항목 | 값 |
-| --- | --- |
 | 인프라 | AWS `c6i.large` EC2 |
 | 실행 구성 | `app + MySQL + Redis + RabbitMQ + mock` |
 | 아키텍처 | `async`, `batch consumer` |
-| mock 모드 | 기본 `RANDOM` |
-| 측정 시간 | `60s` |
-| k6 sleep | `0.5s` |
-| 수신자 수 | `RECEIVER_COUNT=1` |
+| consumer | `concurrency=6`, `prefetch=10` |
+| outbox | `100 / 1000ms` |
+| retry | `1`, `0ms` |
+| circuit breaker | `failure-rate=30`, `sliding-window=20`, `open=10s` |
+| app rate limiter | `100000` |
+| mock | `ALWAYS_SUCCESS`, `fixed 100ms`, failure off, rate-limit off |
+| workload | `receivers=1`, `VU=50`, `duration=60s`, `sleep=0.5` |
 
 ## 기준 설정
 
