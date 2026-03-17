@@ -1,78 +1,115 @@
-## 1. 개요
-Outbox 폴링의 `batch-size`를 50 → 100 → 200 → 400으로 변경하며 API TPS · tail latency · WORK queue lag를 측정하고, 최적 운영값을 결정한다.
-
+## 1. 목적
+ 
+Outbox 폴링의 `batch-size`와 `poll-interval`을 단계적으로 변경하며 API TPS·Tail Latency·WORK Queue Lag를 측정하고, 최적 운영값을 결정한다.
+ 
 ## 2. 결론
-| 항목 | 값 |
-|---|---|
-| 운영 기본값 | `outbox.batch-size = 100` |
-| 선정 근거 | TPS · p95 · p99 · WORK lag 전반에서 가장 균형적 |
-
+ 
+**기본값 `outbox.batch-size=100`, `outbox.poll-interval-millis=1000` 유지가 적절하다.**
+ 
+- 예약 발송 단독 backlog 처리만 보면 `batch-size=200`, `poll-interval=200ms`가 가장 빨랐다.
+- 그러나 이 값을 API 앱의 전역 기본값으로 올리면, fan-out 워크로드에서 API Latency와 후단 backlog가 동시에 악화되었다.
+- 더 공격적인 값은 `OutboxPoller`를 별도 워커로 분리했을 때 다시 검토한다.
+ 
+---
+ 
 ## 3. 테스트 환경
-
+ 
+### 3.1 인프라
+ 
 | 항목 | 값 |
 |---|---|
-| 머신 | MacBookPro18,3 — Apple M1 Pro (8P / 8L) · 16 GB |
-| OS | macOS 26.3 (25D125) |
-| JDK | OpenJDK Corretto 25.0.1 LTS |
-| Docker | 28.5.2 · Compose v2.40.3 |
-| 실행 구성 | 로컬 단일 머신 |
-
-## 4. 테스트 조건
-
-| 파라미터 | 값 |
+| 인스턴스 | AWS `c6i.large` EC2 |
+| 실행 구성 | app + MySQL + Redis + RabbitMQ + mock |
+| 아키텍처 | async, batch consumer |
+ 
+### 3.2 애플리케이션 설정
+ 
+| 항목 | 값 |
 |---|---|
-| batch-size 후보 | 50 · 100 · 200 · 400 |
+| Consumer | concurrency=6, prefetch=10 |
+| Outbox | 100건 / 1,000ms (baseline) |
+| Retry | 1회, 0ms |
+| Circuit Breaker | failure-rate=30%, sliding-window=20, open=10s |
+| Rate Limiter | 100,000 req |
+ 
+### 3.3 Mock 설정
+ 
+| 항목 | 값 |
+|---|---|
+| 응답 모드 | ALWAYS_SUCCESS |
+| 지연 | fixed 100ms |
+| 실패 / Rate Limit | off / off |
+ 
+### 3.4 워크로드
+ 
+| 항목 | 값 |
+|---|---|
 | VU | 15 |
 | Warm-up / Measurement | 20s / 60s |
-| 초기화 | 매 run 전 WORK · WAIT · DLQ purge + outbox · notification · notification_group truncate |
-| 사전 검증 | queue-before = 0, db-before = 0 확인 |
-
-## 5. 1차 Screening
-
-| batch | API TPS | Consumer msg/s | Avg | p95 | p99 | Error Rate | Lag (after) | DB write TPS | 판정 |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 50 | 19.09 | 381.9 | 580.4 ms | 825.8 ms | 930.1 ms | 0.00 % | 42,472 | 1,247.3 | baseline 수준 |
-| **100** | **26.24** | **524.8** | **368.2 ms** | **651.4 ms** | **722.2 ms** | **0.00 %** | **39,429** | **1,077.7** | **winner** |
-| 200 | 22.25 | 445.0 | 470.7 ms | 685.1 ms | 755.9 ms | 0.00 % | 52,660 | 1,211.6 | lag 불리 |
-| 400 | 24.03 | 480.6 | 420.5 ms | 607.2 ms | 1,085.8 ms | 0.00 % | 66,498 | 1,185.2 | p99 · lag 불리 |
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#3498db'}}}}%%
-xychart-beta
-    title "batch-size vs API TPS"
-    x-axis ["50", "100", "200", "400"]
-    y-axis "TPS" 18 --> 28
-    line [19.09, 26.24, 22.25, 24.03]
-```
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'xyChart': {'plotColorPalette': '#9b59b6'}}}}%%
-xychart-beta
-    title "batch-size vs WORK lag (after)"
-    x-axis ["50", "100", "200", "400"]
-    y-axis "lag (건)" 30000 --> 70000
-    line [42472, 39429, 52660, 66498]
-```
-
-**해석:**
-
-**50 → 100 (폴링 오버헤드 해소):** TPS가 37 % 상승하고 p95 · p99 · lag 모두 개선된다. Batch 50은 poll 1회당 처리량이 적어 폴링 빈도가 높아지고, 그만큼 DB round-trip 오버헤드가 커지는 구간이다.
-
-**100 → 200 (트랜잭션 길이 역전):** TPS가 오히려 하락하고 lag가 33 % 증가한다. Batch가 커질수록 한 번의 poll에서 처리하는 row 수와 write 양이 함께 늘어나 트랜잭션이 길어진다. 트랜잭션이 길어지면 lock 보유 시간도 같이 늘어나고, 그 사이 다른 worker thread가 대기하면서 전체 처리 효율이 떨어진다.
-
-**400 (DB 경합 지배):** p95는 가장 낮지만 p99가 1 086 ms로 치솟고 lag가 66 498건으로 최악이다. 큰 batch가 항상 유리하지 않다는 신호로 봐야 하며, 구체적으로 세 가지가 겹친다.
-
-- batch가 클수록 한 번의 DB write 트랜잭션이 길어져 lock 보유 시간이 증가한다.
-- 그 사이 다른 thread가 대기하면서 tail latency가 급등한다.
-- poll 1회가 오래 걸리면 다음 poll 시작도 늦어져 WORK queue에 메시지가 더 쌓인다.
-
-즉 400은 polling overhead는 줄이지만, DB 경합과 긴 처리 주기로 인해 시스템 전체 흐름이 오히려 무거워진 것이다.
-
-## 6. 운영 기본값
-
-| 부하 수준 | 권장 batch-size |
-|---|---|
-| 현재 운영 기준 | **100** |
-| 처리량 극대화 목적 | 200도 후보이나 tail latency · lag 악화 감수 필요 |
-
-현재 운영 설정: `outbox.batch-size = 100`
+| 초기화 | 매 실행 전 WORK·WAIT·DLQ purge + outbox·notification·notification_group truncate |
+| 사전 검증 | queue-before=0, db-before=0 확인 |
+ 
+---
+ 
+## 4. 측정 결과
+ 
+### 4.1 1단계 — Batch Size 비교
+ 
+`poll-interval=1000ms` 고정, `batch-size`만 변경.
+ 
+| Batch Size | RPS | 평균 | p95 | Work Queue Max | Drain |
+|---:|---:|---:|---:|---:|---:|
+| 100 (baseline) | 80.13/s | 120.21ms | 346.22ms | 4,352 | 147.85s |
+| 200 | 80.64/s | 115.30ms | 258.52ms | 4,504 | 23.92s |
+| 500 | 79.85/s | 122.92ms | 346.52ms | 4,473 | 49.31s |
+ 
+`batch-size=200`이 drain 시간과 p95 모두에서 가장 좋았다. 500은 오히려 baseline과 비슷하게 후퇴했다.
+ 
+### 4.2 2단계 — Poll Interval 비교
+ 
+`batch-size=200` 고정, `poll-interval`만 변경.
+ 
+| Poll Interval | RPS | 평균 | p95 | Work Queue Max | Drain |
+|---:|---:|---:|---:|---:|---:|
+| 1,000ms | 82.19/s | 104.14ms | 287.37ms | 4,557 | 18.38s |
+| 500ms | 82.50/s | 102.57ms | 260.34ms | 4,654 | 95.18s |
+| 200ms | 80.67/s | 116.48ms | 351.68ms | 4,167 | 12.52s |
+ 
+Poller 처리율만 보면 `200ms`가 drain 12.52s로 가장 빨랐다.
+ 
+### 4.3 3단계 — Fan-out 검증
+ 
+1·2단계의 승자(`200/200`)를 실전에 가까운 fan-out 워크로드(receivers=5, VU=50)에서 검증.
+ 
+| 케이스 | RPS | 평균 | p95 | 실패율 | Work Queue Max | Work After Test |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline (100/1000) | 67.30/s | 238.61ms | 493.80ms | 0.00% | 18,468 | 2,544 |
+| Winner (200/200) | 27.85/s | 1,272.94ms | 2,117.61ms | 0.00% | 18,864 | 9,023 |
+ 
+---
+ 
+## 5. 해석
+ 
+### Batch Size
+ 
+200이 단독 backlog 처리에서 가장 효과적이었다. 500은 한 번에 너무 많은 레코드를 읽으면서 트랜잭션 시간이 늘어난 것으로 보인다.
+ 
+### Poll Interval
+ 
+200ms가 drain은 가장 빨랐지만, 폴링 빈도가 높아지면 DB 커넥션 점유 시간이 늘어 다른 트랜잭션과 경합할 여지가 생긴다.
+ 
+### Fan-out 검증 결과
+ 
+`200/200` 설정은 fan-out 요청이 섞이자 RPS가 67 → 27로 급락하고, 평균 지연이 5배 이상 악화되었다. Aggressive poller가 DB 커넥션과 CPU를 과도하게 점유하면서 API 요청 처리 능력을 잠식한 결과다.
+ 
+---
+ 
+## 6. 최종 결정
+ 
+| 항목 | 값 | 사유 |
+|---|---|---|
+| `outbox.batch-size` | 100 | fan-out 혼합 부하에서 안정적 |
+| `outbox.poll-interval-millis` | 1,000 | API 앱 전역 기본값으로 안전 |
+ 
+Aggressive 설정(200/200)은 OutboxPoller를 별도 워커 프로세스로 분리한 뒤 재검토한다.
+ 
