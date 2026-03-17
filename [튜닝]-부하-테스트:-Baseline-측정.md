@@ -4,8 +4,8 @@
 - Mock은 성공 시나리오(800 – 4,000ms 지연, 실패 없음)로 고정하고, VU만 단계적으로 올려 시스템의 포화 지점을 식별한다.
 
 ## 2. 테스트 환경
-
 | 항목 | 값 |
+| --- | --- |
 | 인프라 | AWS `c6i.large` EC2 |
 | 실행 구성 | `app + MySQL + Redis + RabbitMQ + mock` |
 | 아키텍처 | `async`, `batch consumer` |
@@ -17,26 +17,14 @@
 | mock | `ALWAYS_SUCCESS`, `fixed 100ms`, failure off, rate-limit off |
 | workload | `receivers=1`, `VU=50`, `duration=60s`, `sleep=0.5` |
 
-## 기준 설정
-
-baseline을 잡을 때 고정한 값은 아래와 같다.
-
-| 항목 | 값 |
-| --- | --- |
-| Consumer | `batch-listener-enabled=true` |
-| Concurrency | `2`로 시작해 이후 `6`까지 확장 |
-| Prefetch | `5`로 시작해 이후 `10` 채택 |
-| Hikari | `30` |
-| Outbox | `100 / 1000` |
-
-## 측정 원칙
+## 3. 측정 원칙
 
 - 한 번에 하나의 값만 바꾼다.
 - 각 run 시작 전 `WORK / WAIT / DLQ purge`와 DB 정리를 수행한다.
 - `RPS`, `p95/p99/p99.9`, 실패율, `work queue max`, `Hikari Pending`을 공통 지표로 쓴다.
 - stress 성격의 high-VU 결과는 baseline과 분리해서 해석한다.
 
-## Baseline 결과
+## 4. Baseline 결과
 
 | VU | RPS | 평균 | p95 | p99.9 | `work queue max` | `Hikari Pending max` | 해석 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -45,7 +33,7 @@ baseline을 잡을 때 고정한 값은 아래와 같다.
 | `50` | `77.45/s` | `140.37ms` | `368.27ms` | `1281.31ms` | `8269` | `6` | 피크 허용 범위 |
 | `60` | `84.36/s` | `203.83ms` | `503.67ms` | `1293.92ms` | `9152` | `24` | `p95` 기준 초과 |
 
-### High-VU 참고값
+### 5. High-VU 참고값
 
 | VU | p95 | 실패율 | `work queue max` | `Hikari Pending max` | 해석 |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -55,7 +43,7 @@ baseline을 잡을 때 고정한 값은 아래와 같다.
 | `240` | `2783.04ms` | `3.17%` | `5233` | `131` | collapse 성격 |
 | `300` | `2270.77ms` | `4.40%` | `6611` | `120` | 운영 불가 |
 
-## 기준 해석
+## 6. 해석
 
 - `VU=10`은 후속 설정 비교용 baseline으로 가장 적절했다.
 - `VU=30`은 steady-state 운영 구간으로 보기 좋다.
