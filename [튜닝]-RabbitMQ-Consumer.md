@@ -1,14 +1,13 @@
 ## 1. 목적
  
-비동기 발송 구조에서 RabbitMQ Consumer의 운영 기본값을 결정한다. Consumer 모드(single vs batch), concurrency, prefetch를 단계적으로 비교하고 최적 조합을 선정
+비동기 발송 구조에서 RabbitMQ Consumer의 운영 기본값을 결정한다. concurrency, prefetch를 단계적으로 비교하고 최적 조합을 선정
  
 ## 2. 결론
  
-**Batch Consumer + concurrency=6 + prefetch=10**
+**concurrency=6 + prefetch=10**
  
 ```yaml
 notification.rabbitmq:
-  batch-listener-enabled: true
   concurrency: 6
   max-concurrency: 6
   prefetch: 10
@@ -56,17 +55,8 @@ notification.rabbitmq:
 ---
  
 ## 4. 측정 결과
- 
-### 4.1 Consumer 모드 선택 — Single vs Batch
- 
-| 모드 | RPS | 평균 | p95 | p99 | Work Queue Max | Hikari Pending Max | App CPU Max | Com_select Delta |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Batch | 75.88/s | 152.33ms | 394.52ms | 772.16ms | 8,149 | 12 | 68.73% | 9,563 |
-| Single | 77.19/s | 144.54ms | 419.29ms | 934.73ms | 8,359 | 37 | 72.95% | 10,053 |
- 
-Single Consumer는 평균 지연이 약간 낮았지만 tail latency(p99)가 더 나빴다. Batch Consumer는 Hikari Pending, DB read pressure(Com_select), App CPU 모두 더 안정적이었다. **Batch Consumer를 운영 기본값으로 채택**
- 
-### 4.2 Concurrency 비교
+
+### 4.1 Concurrency 비교
  
 Batch Consumer 고정, prefetch=10 고정.
  
@@ -78,7 +68,7 @@ Batch Consumer 고정, prefetch=10 고정.
  
 p95는 거의 차이가 없었지만, concurrency를 올릴수록 backlog 감소 효과가 뚜렷했다. 2 → 6 증가는 의미 있었으나, 이 이상은 HTTP 응답 이득 없이 스레드 자원만 더 점유하므로 **concurrency=6을 채택**
  
-### 4.3 Prefetch 비교
+### 4.2 Prefetch 비교
  
 Batch Consumer 고정, concurrency=6 고정.
  
@@ -99,5 +89,3 @@ Batch Consumer 고정, concurrency=6 고정.
 | Consumer 모드 | Batch | Tail latency·DB pressure·CPU 안정성 우위 |
 | Concurrency | 6 | Backlog 감소 효과가 가장 뚜렷한 지점 |
 | Prefetch | 10 | 처리량과 자원 사용의 균형점 |
-| Parallel Send | off | 기본 채택 불가, 별도 검증 필요 |
-| Virtual Threads | off | 이점 불분명, 별도 검증 필요 |
