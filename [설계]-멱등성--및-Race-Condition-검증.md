@@ -82,7 +82,11 @@ sequenceDiagram
 - `NotificationCommandService.request()`를 명시 트랜잭션 경계(`TransactionTemplate`)로 변경
 - 생성 경로에서 `DataIntegrityViolationException` 발생 시 동일 `(clientId, idempotencyKey)`를 재조회해 기존 `groupId`를 반환
  
-### 6.2 핵심 코드
+### 6.2 왜 별도 트랜잭션인가
+ 
+Loser의 원래 트랜잭션은 `DataIntegrityViolationException` 발생 시점에 롤백 마킹된 상태다. 같은 트랜잭션 안에서 재조회하면 Spring이 `TransactionSystemException`을 던지면서 실패한다. 새 트랜잭션(`TransactionTemplate`으로 별도 실행)에서 재조회해야 winner가 커밋한 row를 읽을 수 있다. 이것이 생성 경로를 `writeTransactionTemplate.execute()`로 감싼 이유다.
+ 
+### 6.3 핵심 코드
  
 ```java
 // 1. 먼저 기존 그룹 조회 (일반적인 멱등 처리)
@@ -101,12 +105,12 @@ try {
 }
 ```
  
-### 6.3 설계 의도
+### 6.4 설계 의도
  
 - Winner가 생성한 그룹을 loser도 공유한다. Loser를 예외로 끝내지 않고 정상 멱등 응답으로 전환한다.
 - Loser는 기존 groupId만 반환하고, notification·outbox 등 하위 리소스 생성은 스킵한다. 동일한 `(clientId, idempotencyKey)`이므로 winner가 이미 생성한 하위 리소스를 중복 생성할 이유가 없다.
  
-### 6.4 재조회 실패 케이스
+### 6.5 재조회 실패 케이스
  
 `orElseThrow(() -> e)`는 재조회에서 기존 그룹을 찾지 못했을 때 원래 예외를 그대로 던진다.
  
@@ -189,4 +193,3 @@ sequenceDiagram
 | 최종 notification / outbox | 2 / 2 | 2 / 2 |
 | 대량 경쟁 (N=50) | 미검증 | 50 / 0, 그룹 1건 수렴 |
 | 판정 | DB hard guard만 있음 | DB hard guard + race-friendly recovery |
- 
