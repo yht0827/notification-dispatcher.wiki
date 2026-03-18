@@ -81,6 +81,8 @@ Poller 처리율만 보면 `200ms`가 drain 12.52s로 가장 빨랐다.
  
 1·2단계의 승자(`200/200`)를 실전에 가까운 fan-out 워크로드(receivers=5, VU=50)에서 검증.
  
+![outbox_fanout_rps_comparison](https://github.com/user-attachments/assets/7bd5b4b6-f60f-4da1-a894-c8b46fcc4432)
+
 | 케이스 | RPS | 평균 | p95 | 실패율 | Work Queue Max | Work After Test |
 |---|---:|---:|---:|---:|---:|---:|
 | Baseline (100/1000) | 67.30/s | 238.61ms | 493.80ms | 0.00% | 18,468 | 2,544 |
