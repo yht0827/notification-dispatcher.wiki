@@ -60,6 +60,8 @@ VU=50을 실전 워크로드, VU=10을 비교 기준으로 사용한다.
  
 ## 5. Baseline 결과
  
+![baseline_p95_by_vu](https://github.com/user-attachments/assets/db6e6fc1-8a67-48fa-8d1f-a9df1f9a86b0)
+
 | VU | RPS | 평균 | p95 | p99.9 | Work Queue Max | Hikari Pending Max | 해석 |
 |---:|---:|---:|---:|---:|---:|---:|---|
 | 10 | 18.05/s | 50.27ms | 120.33ms | 527.77ms | 1,706 | 0 | Tuning baseline |
@@ -67,6 +69,7 @@ VU=50을 실전 워크로드, VU=10을 비교 기준으로 사용한다.
 | 50 | 77.45/s | 140.37ms | 368.27ms | 1,281.31ms | 8,269 | 6 | 피크 허용 범위 |
 | 60 | 84.36/s | 203.83ms | 503.67ms | 1,293.92ms | 9,152 | 24 | p95 기준 초과 |
  
+
 ### 해석
  
 - **VU=10** — 시스템에 거의 부하가 없는 상태. 후속 설정 비교용 baseline으로 가장 적절하다.
