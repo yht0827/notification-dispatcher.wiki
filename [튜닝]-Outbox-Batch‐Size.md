@@ -44,7 +44,7 @@ Outbox 폴링의 `batch-size`와 `poll-interval`을 단계적으로 변경하며
  
 | 항목 | 값 |
 |---|---|
-| VU | 15 |
+| VU | 50 |
 | Warm-up / Measurement | 20s / 60s |
 | 초기화 | 매 실행 전 WORK·WAIT·DLQ purge + outbox·notification·notification_group truncate |
 | 사전 검증 | queue-before=0, db-before=0 확인 |
