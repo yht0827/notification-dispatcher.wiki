@@ -56,6 +56,11 @@ notification.rabbitmq:
  
 ## 4. 측정 결과
 
+| 항목 | 의미 | 값을 올리면 | 값을 낮추면 |
+| --- | --- | --- | --- |
+| `concurrency` | 동시에 실행되는 consumer 수 | queue backlog를 더 빨리 줄일 수 있음 | DB/CPU pressure는 낮아지지만 queue가 더 빨리 쌓일 수 있음 |
+| `prefetch` | consumer 하나가 한 번에 미리 가져오는 메시지 수 | throughput과 queue drain이 좋아질 수 있음 | DB pressure는 낮아지지만 브로커 round-trip이 많아져 효율이 떨어질 수 있음 |
+
 ### 4.1 Concurrency 비교
  
 Batch Consumer 고정, prefetch=10 고정.
@@ -72,13 +77,19 @@ p95는 거의 차이가 없었지만, concurrency를 올릴수록 backlog 감소
  
 Batch Consumer 고정, concurrency=6 고정.
  
-| Prefetch | 비교 결과 |
-|---:|---|
-| 5 | Consumer 유휴 시간 증가, backlog 처리 느림 |
-| 10 | 처리량과 자원 사용의 균형점 |
-| 20 | 이득 미미, 메시지 편중 위험 증가 |
- 
-**prefetch=10을 채택**
+| prefetch | RPS | avg | p95 | p99 | 실패율 | `work queue max` | `Hikari Pending max` | `App CPU max` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `5` | `71.60/s` | `191.37ms` | `478.56ms` | `1567.56ms` | `0.00%` | `3684` | `2` | `0.60%` |
+| `10` | `73.27/s` | `177.33ms` | `410.30ms` | `1654.92ms` | `0.00%` | `4396` | `8` | `0.58%` |
+| `20` | `73.11/s` | `178.76ms` | `412.54ms` | `1731.23ms` | `0.00%` | `4387` | `15` | `0.57%` |
+
+정리:
+
+- 너무 낮으면 브로커 round-trip이 많아져 효율이 떨어진다.
+- 너무 높으면 한 consumer가 더 많은 메시지를 쥐어 DB pressure와 CPU 사용량이 커질 수 있다.
+- `5 -> 10`에서 처리량과 `p95`가 좋아졌다.
+- `10 -> 20`은 처리량 차이가 거의 없고 `Hikari Pending`만 더 커졌다.
+- 현재 구조에선 `10`이 처리량과 DB pressure의 균형점이었다.
  
 ---
  
