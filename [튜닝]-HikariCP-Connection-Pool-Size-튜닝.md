@@ -51,7 +51,8 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
 ---
  
 ## 4. 측정 결과
- 
+<img width="700" height="550" alt="image" src="https://github.com/user-attachments/assets/41cf8a4e-2564-4fe1-a3a2-e5e6862a44b6" />
+
 | Pool Size | RPS | 평균 | p95 | p99 | p99.9 | 실패율 | Pending Max | Threads Connected Max | Work Queue Max |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 10 | 82.52/s | 101.22ms | 271.35ms | 723.71ms | 998.53ms | 0.00% | 16 | 11 | 3,955 |
