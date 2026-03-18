@@ -113,7 +113,7 @@
  
 ### App CPU 사용률 (수신자 10명)
  
-| 지표 | sync | async |
+| | sync | async |
 |---|---:|---:|
 |  |<img width="524" height="299" alt="스크린샷 2026-03-18 10 22 40" src="https://github.com/user-attachments/assets/9c736cde-c46b-4d75-bedd-b84a87476f9e" /> | <img width="519" height="297" alt="스크린샷 2026-03-18 10 22 48" src="https://github.com/user-attachments/assets/33b11aa3-9a82-4dde-ae60-dad7d0a6fbd9" /> |
  
