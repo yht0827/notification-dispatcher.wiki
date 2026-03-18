@@ -42,7 +42,19 @@ RateLimiter, Retry, Circuit Breaker, Feign Timeout의 운영 기본값을 결정
  
 ### 4.1 RateLimiter
  
-**조건:** 10k fixed workload, receivers=1, mock fixed 100ms, VU=50
+조건:
+
+- `10k fixed workload`
+- `receivers=1`
+- `fixed 100ms`
+- `VUS=50`
+
+Mock:
+
+- `mode=ALWAYS_DELAY`
+- `latency.min-ms=100`, `latency.max-ms=100`
+- `failure.enabled=false`
+- `rate-limit.enabled=false`
  
 | 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | 결론 |
 |---|---:|---:|---:|---:|---:|---|
@@ -54,7 +66,21 @@ RL-60만 전량 발송에 성공했다. RL-120 이상은 Mock이 아닌 시스�
  
 ### 4.2 Retry
  
-**조건:** 2,000 notifications, mock fixed 100ms + 5xx 10%, RL=60
+조건:
+
+- `2,000 notifications`
+- `fixed 100ms`
+- `5xx 10%`
+- `RateLimiter=60`
+
+Mock:
+
+- `mode=ALWAYS_DELAY`
+- `latency.min-ms=100`, `latency.max-ms=100`
+- `failure.enabled=true`
+- `failure.mode=5xx`
+- `failure.rate=10%`
+- `rate-limit.enabled=false`
  
 | 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | 결론 |
 |---|---:|---:|---:|---:|---:|---|
@@ -67,7 +93,22 @@ RL-60만 전량 발송에 성공했다. RL-120 이상은 Mock이 아닌 시스�
  
 ### 4.3 Circuit Breaker
  
-**조건:** 2,000 notifications, mock fixed 100ms + 5xx 50%, RL=60, Retry=1
+조건:
+
+- `2,000 notifications`
+- `fixed 100ms`
+- `5xx 50%`
+- `RateLimiter=60`
+- `Retry=1`
+
+Mock:
+
+- `mode=ALWAYS_DELAY`
+- `latency.min-ms=100`, `latency.max-ms=100`
+- `failure.enabled=true`
+- `failure.mode=5xx`
+- `failure.rate=50%`
+- `rate-limit.enabled=false`
  
 | 후보 | 실패율 | 평균 | p95 | RPS | 최종 수락 건수 | 결론 |
 |---|---:|---:|---:|---:|---:|---|
@@ -79,8 +120,21 @@ RL-60만 전량 발송에 성공했다. RL-120 이상은 Mock이 아닌 시스�
 failure-rate=50% 이상은 50%의 5xx 환경에서 서킷이 열리지 않아 실패가 전파되었다. failure-rate=30%는 빠르게 서킷을 열어 전량 수락에 성공했다. **CB-30을 채택**
  
 ### 4.4 Feign Timeout
- 
-**조건:** 500 notifications, mock fixed 3,500ms success-only, RL=60, Retry=1, CB-30
+
+조건:
+
+- `500 notifications`
+- `fixed 3500ms success-only`
+- `RateLimiter=60`
+- `Retry=1`
+- `CB-30`
+
+Mock:
+
+- `mode=ALWAYS_DELAY`
+- `latency.min-ms=3500`, `latency.max-ms=3500`
+- `failure.enabled=false`
+- `rate-limit.enabled=false`
  
 | 후보 | 실패율 | 평균 | p95 | RPS | 결론 |
 |---|---:|---:|---:|---:|---|
