@@ -9,10 +9,10 @@ RateLimiter, Retry, Circuit Breaker, Feign Timeout의 운영 기본값을 결정
 |---|---|
 | RateLimiter | 60 req/s |
 | Retry | max-attempts=1, wait=0ms |
-| Circuit Breaker | failure-rate=30%, sliding-window=20, open=10s |
+| Circuit Breaker | failure-rate=50%, sliding-window=20, open=10s |
 | Feign Timeout | connect=1,000ms, read=5,000ms |
  
-기준 프로파일: batch consumer, concurrency=6, prefetch=10, HikariCP=30
+기준 프로파일: single consumer, concurrency=6, prefetch=10, HikariCP=30
  
 ---
  
@@ -24,7 +24,7 @@ RateLimiter, Retry, Circuit Breaker, Feign Timeout의 운영 기본값을 결정
 |---|---|
 | 인스턴스 | AWS `c6i.large` EC2 |
 | 실행 구성 | app + MySQL + Redis + RabbitMQ + mock |
-| 아키텍처 | async, batch consumer |
+| 아키텍처 | async, single consumer |
  
 ### 3.2 공통 테스트 조건
  
@@ -36,113 +36,79 @@ RateLimiter, Retry, Circuit Breaker, Feign Timeout의 운영 기본값을 결정
  
 개별 단계의 Mock 조건과 워크로드는 각 섹션에 명시한다.
  
+### 3.3 후보 명명 규칙
+ 
+| 접두사 | 의미 | 예시 |
+|---|---|---|
+| `RL-{n}` | RateLimiter limit-for-period | RL-60 = 60 req/s |
+| `R-{n}` | Retry max-attempts | R-1 = 1회, R-3L = 3회+backoff |
+| `CB-{n}` | Circuit Breaker failure-rate-threshold | CB-30 = 30% |
+| `F-{c}/{r}` | Feign connect/read timeout (초) | F-1/5 = connect 1s, read 5s |
+ 
+### 3.4 비동기 구조에서의 측정 유의점
+ 
+현재 async 구조에서는 API 요청 수락과 외부 발송이 분리되어 있어, HTTP 실패율만으로는 후보 간 차이가 드러나지 않는다(모두 201 응답). 따라서 HTTP 지표와 함께 **최종 SENT 수**와 **queue 잔량**(work / wait / sending)을 핵심 비교 지표로 사용한다.
+ 
 ---
  
 ## 4. 측정 결과
  
 ### 4.1 RateLimiter
  
-조건:
-
-- `10k fixed workload`
-- `receivers=1`
-- `fixed 100ms`
-- `VUS=50`
-
-Mock:
-
-- `mode=ALWAYS_DELAY`
-- `latency.min-ms=100`, `latency.max-ms=100`
-- `failure.enabled=false`
-- `rate-limit.enabled=false`
+**조건:** 10k fixed workload, receivers=1, VU=50
+ 
+**Mock:** fixed 100ms, 실패 off, rate limit off
  
 | 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | 결론 |
 |---|---:|---:|---:|---:|---:|---|
-| RL-60 | 0.00% | 841.02ms | 1,372.52ms | 59.25/s | 10,000 | **채택** |
-| RL-120 | 81.39% | 62.62ms | 401.17ms | 608.50/s | 1,861 | 탈락 |
-| RL-240 | 96.19% | 53.20ms | 0ms | 298.06/s | 381 | 탈락 |
+| RL-60 | 0.00% | 529.70ms | 932.53ms | 94.06/s | 10,000 | 후보 유지 |
+| RL-120 | 0.00% | 518.72ms | 941.07ms | 96.15/s | 10,000 | 후보 유지 |
  
-RL-60만 전량 발송에 성공했다. RL-120 이상은 Mock이 아닌 시스템 내부에서 rate limit에 걸려 대량 실패가 발생했다. **RL-60을 채택**
+Single-consumer 기준에서는 RL-60과 RL-120 모두 전량 발송에 성공했다. 이 단계에서는 탈락 없이 다음 단계(Retry) 결과까지 포함해서 최종값을 확정한다.
  
 ### 4.2 Retry
  
-조건:
-
-- `2,000 notifications`
-- `fixed 100ms`
-- `5xx 10%`
-- `RateLimiter=60`
-
-Mock:
-
-- `mode=ALWAYS_DELAY`
-- `latency.min-ms=100`, `latency.max-ms=100`
-- `failure.enabled=true`
-- `failure.mode=5xx`
-- `failure.rate=10%`
-- `rate-limit.enabled=false`
+**조건:** 2,000 notifications, RL=60
  
-| 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | 결론 |
-|---|---:|---:|---:|---:|---:|---|
-| R-1 (1회, 0ms) | 0.00% | 1,012.70ms | 1,584.85ms | 48.91/s | 2,000 | **채택** |
-| R-2 (2회) | 66.80% | 259.54ms | 1,058.96ms | 170.20/s | 664 | 탈락 |
-| R-3 (3회) | 79.50% | 281.30ms | 1,791.10ms | 157.53/s | 410 | 탈락 |
-| R-3L (3회+backoff) | 81.00% | 270.47ms | 1,764.01ms | 161.66/s | 380 | 탈락 |
+**Mock:** fixed 100ms, 5xx 10%, rate limit off
  
-재시도 횟수를 늘릴수록 실패율이 급등했다. 재시도가 RateLimiter 예산을 소진하면서 신규 요청까지 밀어내는 구조다. **R-1(1회, 즉시)을 채택**
+| 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | work / wait / sending | 결론 |
+|---|---:|---:|---:|---:|---:|---|---|
+| R-1 (1회, 0ms) | 0.00% | 197.05ms | 303.97ms | 75.92/s | 1,393 | 415 / 585 / 607 | **채택** |
+| R-2 (2회, 200ms) | 0.00% | 209.24ms | 322.29ms | 71.38/s | 1,252 | 1,713 / 3 / 748 | 탈락 |
+| R-3 (3회, 200ms) | 0.00% | 203.84ms | 324.80ms | 73.29/s | 1,095 | 2,214 / 0 / 905 | 탈락 |
+| R-3L (3회, 500ms) | 0.00% | 193.39ms | 308.83ms | 77.27/s | 839 | 1,085 / 838 / 1,161 | 탈락 |
+ 
+HTTP 실패율은 모두 0%로 동일하지만, 최종 SENT와 queue 잔량에서 차이가 명확하다. 재시도 횟수를 늘릴수록 완료 비율이 오히려 낮아졌다. R-1이 가장 높은 최종 성공 수를 보였고, wait/sending 잔량도 가장 안정적이었다. **R-1(1회, 즉시)을 채택한다.**
  
 ### 4.3 Circuit Breaker
  
-조건:
-
-- `2,000 notifications`
-- `fixed 100ms`
-- `5xx 50%`
-- `RateLimiter=60`
-- `Retry=1`
-
-Mock:
-
-- `mode=ALWAYS_DELAY`
-- `latency.min-ms=100`, `latency.max-ms=100`
-- `failure.enabled=true`
-- `failure.mode=5xx`
-- `failure.rate=50%`
-- `rate-limit.enabled=false`
+**조건:** 2,000 notifications, RL=60, Retry=1
  
-| 후보 | 실패율 | 평균 | p95 | RPS | 최종 수락 건수 | 결론 |
-|---|---:|---:|---:|---:|---:|---|
-| CB-30 (30%/20/10s) | 0.00% | 962.65ms | 1,505.50ms | 51.49/s | 2,000 | **채택** |
-| CB-50 (50%/20/10s) | 61.85% | 277.34ms | 944.95ms | 158.86/s | 763 | 탈락 |
-| CB-50W (50%/wider) | 75.95% | 273.70ms | 1,309.13ms | 49.21/s | 481 | 탈락 |
-| CB-50L (50%/longer) | 76.25% | 299.92ms | 1,472.11ms | 151.46/s | 475 | 탈락 |
+**Mock:** fixed 100ms, 5xx 50%, rate limit off
  
-failure-rate=50% 이상은 50%의 5xx 환경에서 서킷이 열리지 않아 실패가 전파되었다. failure-rate=30%는 빠르게 서킷을 열어 전량 수락에 성공했다. **CB-30을 채택**
+| 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | work / wait / sending | 결론 |
+|---|---:|---:|---:|---:|---:|---|---|
+| CB-30 (30%/20/10s) | 0.00% | 202.50ms | 322.90ms | 73.84/s | 73 | 0 / 3,860 / 1,927 | 탈락 |
+| CB-50 (50%/20/10s) | 0.00% | 207.20ms | 336.92ms | 72.22/s | 128 | 0 / 3,747 / 1,872 | **채택** |
+| CB-50W (50%/50/10s) | 0.00% | 199.46ms | 322.47ms | 74.93/s | 114 | 0 / 3,790 / 1,886 | 보류 |
+| CB-50L (50%/20/30s) | 0.00% | 211.03ms | 335.35ms | 70.85/s | 69 | 0 / 3,863 / 1,931 | 탈락 |
+ 
+CB-30은 서킷이 너무 빨리 열려 재시도 기회 자체를 차단하면서 최종 SENT가 73건으로 가장 낮았다. CB-50이 128건으로 가장 많은 완료 수를 기록했다. CB-50W는 HTTP 지표가 약간 좋았지만 완료 수가 더 적고 설정이 덜 보수적이다. **CB-50(50%/20/10s)을 채택한다.**
  
 ### 4.4 Feign Timeout
-
-조건:
-
-- `500 notifications`
-- `fixed 3500ms success-only`
-- `RateLimiter=60`
-- `Retry=1`
-- `CB-30`
-
-Mock:
-
-- `mode=ALWAYS_DELAY`
-- `latency.min-ms=3500`, `latency.max-ms=3500`
-- `failure.enabled=false`
-- `rate-limit.enabled=false`
  
-| 후보 | 실패율 | 평균 | p95 | RPS | 결론 |
-|---|---:|---:|---:|---:|---|
-| F-1/3 (connect 1s, read 3s) | 0.00% | 760.76ms | 1,196.85ms | 64.01/s | read timeout이 mock 지연보다 짧아 불안정 |
-| F-1/5 (connect 1s, read 5s) | 0.00% | 800.63ms | 1,155.89ms | 60.40/s | **채택** |
-| F-1/8 (connect 1s, read 8s) | 0.00% | 1,141.83ms | 1,837.91ms | 42.76/s | read timeout이 너무 길어 지연 전파 |
+**조건:** 500 notifications, RL=60, Retry=1, CB-50
  
-F-1/5가 지연과 처리량의 균형점이다. F-1/3은 정상 응답도 끊을 위험이 있고, F-1/8은 느린 응답을 너무 오래 기다려 전체 처리량을 떨어뜨린다. **F-1/5를 채택**
+**Mock:** fixed 3,500ms success-only, 실패 off, rate limit off
+ 
+| 후보 | 실패율 | 평균 | p95 | RPS | 최종 SENT | work / wait / sending | 결론 |
+|---|---:|---:|---:|---:|---:|---|---|
+| F-1/3 (connect 1s, read 3s) | 0.00% | 235.26ms | 344.79ms | 63.08/s | 0 | 3 / 999 / 500 | 탈락 |
+| F-1/5 (connect 1s, read 5s) | 0.00% | 239.46ms | 372.75ms | 62.10/s | 54 | 943 / 0 / 2 | **채택** |
+| F-1/8 (connect 1s, read 8s) | 0.00% | 217.16ms | 308.95ms | 68.38/s | 54 | 935 / 0 / 2 | 보류 |
+ 
+F-1/3은 read timeout(3s)이 mock 지연(3.5s)보다 짧아 전건 타임아웃, 최종 SENT 0건이다. F-1/5와 F-1/8은 동일한 완료 수를 보였으나, F-1/8은 느린 외부 호출을 더 오래 붙잡아 지연 전파 위험이 있다. **F-1/5를 채택한다.**
  
 ---
  
@@ -157,7 +123,7 @@ resilience4j.retry.instances.default.max-attempts: 1
 resilience4j.retry.instances.default.wait-duration: 0ms
  
 # Circuit Breaker
-resilience4j.circuitbreaker.instances.default.failure-rate-threshold: 30
+resilience4j.circuitbreaker.instances.default.failure-rate-threshold: 50
 resilience4j.circuitbreaker.instances.default.sliding-window-size: 20
 resilience4j.circuitbreaker.instances.default.wait-duration-in-open-state: 10s
  
