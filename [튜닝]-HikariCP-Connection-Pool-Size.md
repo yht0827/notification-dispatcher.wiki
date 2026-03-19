@@ -77,14 +77,14 @@ RPS가 82 → 89로 상승하고, Pending이 16 → 3으로 급감했다. Pool=1
 <img width="600" height="150" alt="스크린샷 2026-03-17 12 07 17" src="https://github.com/user-attachments/assets/477845ea-5f49-43ca-85b3-630f15eac114" />
 <img width="600" height="150" alt="스크린샷 2026-03-17 12 07 26" src="https://github.com/user-attachments/assets/2c466f40-30b6-4cd3-8f48-82362565cdef" />
 
-p95가 152ms → 84ms, p99가 258ms → 155ms로 한 단계 더 개선된다. 안정적인 운영 구간에 진입한다.
+p95가 152ms → 84ms, p99가 258ms → 155ms로 한 단계 더 낮아진다.
  
 ### 30 → 50: 횡보
  
 RPS, 평균, p95 모두 유의미한 차이가 없다. Pending도 3 → 1로 미미한 변화다.
  
 ### 50 → 80: 과도 확장
-수치상 가장 좋지만 이득이 극히 작다. `threads_connected`도 거의 늘지 않아, 이 워크로드에서는 풀 자체가 이미 병목이 아님을 확인할 수 있다.
+수치상 가장 좋지만 이득이 극히 작다. `threads_connected`도 거의 늘지 않아, 이 워크로드에서는 풀 자체가 이미 병목이 아니다.
  
 ---
  

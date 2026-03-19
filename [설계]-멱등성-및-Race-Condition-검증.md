@@ -1,6 +1,6 @@
 ## 1. 개요
  
-동일 `(clientId, idempotencyKey)` 요청이 동시에 진입했을 때, 중복 그룹 생성을 방지하면서도 race loser가 정상 응답을 받을 수 있는지 검증한다. 단순히 DB 제약으로 중복을 막는 것을 넘어, API 레벨에서 양쪽 호출 모두 동일한 `groupId`를 반환하는 race-friendly idempotency까지 확인하는 것이 목표다.
+동일 `(clientId, idempotencyKey)` 요청이 동시에 진입했을 때, 중복 그룹 생성을 방지하면서도 race loser가 정상 응답을 받을 수 있는지 검증한다. 단순히 DB 제약으로 중복을 막는 것을 넘어, API 레벨에서 양쪽 호출 모두 동일한 `groupId`를 반환하는 race-friendly idempotency까지 확인한다.
  
 ## 2. 결론
  
@@ -25,7 +25,7 @@
  
 동일 `(clientId, idempotencyKey)` 요청 2개를 동시에 진입시켜, 둘 다 lookup을 통과한 뒤 생성 단계에서 경쟁시킨다.
  
-`CountDownLatch`로 두 스레드가 동시에 출발하도록 보장한다. 각 스레드는 독립된 트랜잭션으로 진입하고, lookup을 통과한 시점부터 insert 단계에서 경쟁이 발생한다. 이를 통해 "lookup은 둘 다 통과, insert는 하나만 성공"하는 race condition을 재현한다.
+`CountDownLatch`로 두 스레드가 동시에 출발하도록 보장한다. 각 스레드는 독립된 트랜잭션으로 진입하고, lookup을 통과한 시점부터 insert 단계에서 경쟁이 발생한다. "lookup은 둘 다 통과, insert는 하나만 성공"하는 race condition을 재현한다.
  
 ---
  

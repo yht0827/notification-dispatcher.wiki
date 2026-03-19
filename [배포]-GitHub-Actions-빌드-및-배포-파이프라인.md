@@ -25,7 +25,7 @@ Checkout → JDK 21 설정 → Gradle 캐시 복원 → Build & Test (check + ja
  
 **Gradle 캐시:** `~/.gradle/caches`와 `~/.gradle/wrapper`를 캐싱한다. 키는 `gradle-wrapper.properties`와 `*.gradle*` 파일의 해시로 생성되어, 의존성이 변경될 때만 캐시가 갱신된다.
  
-**테스트 및 커버리지:** `./gradlew check jacocoAggregateReport`로 전 모듈 테스트와 커버리지 검증을 한 번에 실행한다. 실패 여부와 관계없이(`if: always()`) 커버리지 리포트를 Artifact로 업로드하여, 실패한 빌드에서도 커버리지를 확인할 수 있다.
+**테스트 및 커버리지:** `./gradlew check jacocoAggregateReport`로 전 모듈 테스트와 커버리지 검증을 한 번에 실행한다. 실패 여부와 관계없이(`if: always()`) 커버리지 리포트를 Artifact로 업로드하여, 실패한 빌드에서도 커버리지를 확인한다.
  
 **리포트 업로드:** 집계 리포트(`build/reports/jacoco/aggregate/`)와 모듈별 리포트(domain, application, infrastructure, api)를 각각 분리 업로드하며, 7일간 보관한다.
  
