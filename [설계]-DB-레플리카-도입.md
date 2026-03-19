@@ -1,4 +1,4 @@
-
+ 
 ## 1. 목적
  
 단일 MySQL 인스턴스에서 읽기/쓰기가 모두 처리되는 구조를 Master-Replica로 분리하여, 조회 성능을 개선하고 읽기/쓰기 부하를 분산한다.
@@ -49,18 +49,7 @@ protected Object determineCurrentLookupKey() {
 | 관리자 stats (cache miss) | Replica | `AdminNotificationStatsService` readOnly |
 | 관리자 stats (cache hit) | Redis | DB 미조회 |
 | idempotency lookup | Master | stale read 방지, 강한 일관성 필요 |
- 
-### 3.3 라우팅 관련 코드 구조
- 
-| 클래스 | 역할 |
-|---|---|
-| `DataSourceRoutingConfig` | Master/Replica DataSource 빈 등록, `LazyConnectionDataSourceProxy` 설정 |
-| `RoutingDataSource` | `readOnly` 여부에 따라 Master/Replica 분기 |
-| `NotificationQueryService` | 클래스 레벨 `@Transactional(readOnly = true)`, 일반 조회 → Replica |
-| `AdminNotificationStatsService` | `readOnly = true`, cache miss 시 Replica 조회 |
-| `CachedAdminNotificationStatsService` | cache hit → Redis, miss → Replica |
-| `NotificationIdempotencyLookupService` | `@Transactional` (readOnly 아님), Master 고정 |
- 
+
 ---
  
 ## 4. 비교 대상
@@ -121,6 +110,10 @@ read-heavy에서는 레플리카가 Master의 읽기 부하를 흡수하지만, 
 ### 고부하 구간 한계
  
 read-heavy와 일반 mixed에서는 Replica의 offload 가치가 충분하다. 다만 VU=100+ mixed처럼 write pressure가 커지는 구간에서는 Replica만으로 해결되지 않으며, write path 별도 튜닝(커넥션 풀, Outbox 폴링 등)이 필요하다. 현재 결론은 **라우팅 유지 + 고부하 write path 별도 튜닝**이다.
+ 
+### 캐시 대신 Replica를 선택한 이유
+ 
+일반 사용자 조회(그룹 목록, 알림 상세, unread-count 등)는 요청마다 파라미터가 다르다(cursor, groupId, receiverId 등). 캐시 키가 분산되어 HIT율이 낮고, 캐시 도입 대비 효과가 미미하다. 관리자 stats처럼 동일 요청이 반복되는 구조가 아니므로, 사용자 읽기 경로는 캐시보다 Replica로 부하를 분산하는 것이 더 적합하다. 캐시가 맞는 곳(관리자 통계)에는 Redis 캐시를, 캐시가 안 맞는 곳(사용자 조회)에는 Replica를 선택한 구조다.
  
 ---
  
