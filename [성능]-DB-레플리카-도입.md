@@ -2,11 +2,11 @@
 
 ## 1. 목적
 
-단일 MySQL 인스턴스에서 읽기/쓰기가 모두 처리되는 구조를 Master-Replica로 분리하여, 조회 성능을 개선하고 읽기/쓰기 부하를 분산한다.
+단일 MySQL에서 읽기/쓰기가 경합한다. Master-Replica로 분리해 읽기를 Replica로 내리고, Master를 쓰기에 집중시킨다.
 
 ## 2. 결론
 
-Master-Replica 구조를 채택한다.
+Master-Replica 구조를 도입한다.
 
 - read-heavy에서는 Master의 `Com_select`가 85,883 → 212로 99.8% 감소하며, 읽기 부하가 Replica로 완전히 이동했다.
 - mixed 워크로드에서는 평균 204ms → 163ms, p95 773ms → 474ms로 39% 개선되었다.
@@ -80,18 +80,18 @@ protected Object determineCurrentLookupKey() {
 
 ### 6.1 Read-Heavy 워크로드
 
-**조건:** VU=50, Duration=60s, Sleep=0.2s, groups 50% / receiver 35% / unread 15%
+VU=50, 60s, Sleep=0.2s. 조회 비중: groups 50% / receiver 35% / unread 15%.
 
 | 구성 | http_reqs | RPS | 평균 | p95 | 실패율 | Master Com_select Δ | Replica Com_select Δ |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 단일 DB | 10,186 | 114.14/s | 93.17ms | 264.76ms | 0.01% | +85,883 | +157 |
 | Master-Replica | 9,215 | 152.80/s | 124.55ms | 323.17ms | 0.00% | +212 | +78,250 |
 
-Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간은 단일 DB가 더 낮았는데, 이는 네트워크 홉이 하나 늘어난 영향이다. read-heavy에서 레플리카의 핵심 가치는 latency 개선보다 Master read offload에 있다.
+Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간은 단일 DB가 더 낮았는데, 이는 네트워크 홉이 하나 늘어난 영향이다. read-heavy에서 레플리카의 역할은 latency 개선보다 Master read offload다.
 
 ### 6.2 Mixed 워크로드
 
-**조건:** VU=50, Duration=60s, Sleep=0.2s, read 70% / write 30%, write receivers=1
+VU=50, 60s, Sleep=0.2s. read 70% / write 30%, write receivers=1.
 
 | 구성 | http_reqs | RPS | 평균 | p95 | 실패율 | Master Com_select Δ | Replica Com_select Δ |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -104,15 +104,15 @@ Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간은
 
 ## 7. 해석
 
-### Read-Heavy vs Mixed
+### 7.1 Read-Heavy vs Mixed
 
-read-heavy에서는 레플리카가 Master의 읽기 부하를 흡수하지만, 응답시간 자체는 단일 DB와 비슷하거나 약간 느리다. 반면 mixed 워크로드에서는 읽기/쓰기 경합이 해소되면서 평균, p95, RPS 모두 개선되었다. 실제 운영은 mixed에 가까우므로 레플리카의 실질적 이점은 mixed에서 나타난다.
+read-heavy에서는 레플리카가 Master의 읽기 부하를 흡수하지만, 응답시간 자체는 단일 DB와 비슷하거나 약간 느리다. 반면 mixed 워크로드에서는 읽기/쓰기 경합이 해소되면서 평균, p95, RPS 모두 개선되었다. 실제 운영은 mixed에 가까우므로 레플리카의 이점은 mixed에서 나타난다.
 
-### 고부하 구간 한계
+### 7.2 고부하 구간 한계
 
 read-heavy와 일반 mixed에서는 Replica의 offload 가치가 충분하다. 다만 VU=100+ mixed처럼 write pressure가 커지는 구간에서는 Replica만으로 해결되지 않으며, write path 별도 튜닝(커넥션 풀, Outbox 폴링 등)이 필요하다. 현재 결론은 라우팅 유지 + 고부하 write path 별도 튜닝이다.
 
-### 캐시 대신 Replica를 선택한 이유
+### 7.3 캐시 대신 Replica를 선택한 이유
 
 일반 사용자 조회(그룹 목록, 알림 상세, unread-count 등)는 요청마다 파라미터가 다르다(cursor, groupId, receiverId 등). 캐시 키가 분산되어 HIT율이 낮고, 캐시 도입 대비 효과가 미미하다. 관리자 stats처럼 동일 요청이 반복되는 구조가 아니므로, 사용자 읽기 경로는 캐시보다 Replica로 부하를 분산하는 것이 더 적합하다. 캐시가 맞는 곳(관리자 통계)에는 Redis 캐시를, 캐시가 안 맞는 곳(사용자 조회)에는 Replica를 선택한 구조다.
 

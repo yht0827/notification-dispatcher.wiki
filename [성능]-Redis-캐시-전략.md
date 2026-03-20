@@ -2,11 +2,11 @@
 
 ## 1. 목적
  
-관리자 페이지의 통계 조회 API에 Redis 캐시를 도입하여 DB 부하를 줄이고 응답 속도를 개선한다. 캐시 전략, TTL 선택 근거, 무효화 정책을 정리한다.
+관리자 통계 조회 API에 Redis 캐시를 도입해 DB 부하를 줄인다.
  
 ## 2. 결론
  
-**관리자 조회 API에 Redis 캐시(TTL=60s)를 적용한다.**
+관리자 조회 API에 Redis 캐시(TTL=60s)를 적용한다.
  
 - 글로벌 stats: 평균 721ms → 35ms, RPS 53 → 210으로 개선
 - clientId별 stats: 평균 3.13s → 58ms, RPS 14 → 192로 개선
@@ -81,7 +81,7 @@ cache:
 | `AdminStatsChangedEvent` | 관리자 통계 변경 이벤트 |
 | `AdminStatsCacheEvictionListener` | `AFTER_COMMIT` 시점에 `evictAll()` 실행 |
  
-### 5.3 핵심 코드
+### 5.3 코드
  
 ```java
 // CachedAdminNotificationStatsService
@@ -135,7 +135,7 @@ public void onAdminStatsChanged(AdminStatsChangedEvent event) {
 | DB only | 3,270 | 53.82/s | 721.82ms | 991.59ms | +159 | +3,420 | 0 | 0 |
 | Redis cache (60s) | 12,632 | 210.12/s | 35.90ms | 104.70ms | +154 | +165 | +12,597 | +35 |
  
-캐시 적용 후 평균 응답시간이 **95% 감소**(721 → 35ms)하고, RPS가 **4배** 증가했다. Replica의 Com_select가 3,420 → 165로 급감하여 DB 읽기 부하가 대부분 Redis로 이동했다.
+평균 응답시간이 95% 감소하고(721 → 35ms), RPS가 4배 증가했다. Replica의 Com_select가 3,420 → 165로 급감해 DB 읽기 부하가 대부분 Redis로 이동했다.
  
 ### 7.2 TTL별 비교
  
@@ -146,7 +146,7 @@ public void onAdminStatsChanged(AdminStatsChangedEvent event) {
 | 30s | 212.38/s | 33.38ms | 101.48ms | +298 | +19,034 | +125 |
 | 60s | 214.53/s | 31.01ms | 101.87ms | +263 | +19,250 | +88 |
  
-TTL을 늘릴수록 miss가 줄고 HIT율이 올라간다. 30s와 60s의 성능 차이는 크지 않지만, 60s가 miss 88건으로 가장 안정적이다. 관리자 대시보드 성격상 60초 이내의 데이터 지연은 허용 가능하므로 **TTL=60s를 채택한다.**
+TTL을 늘릴수록 miss가 줄고 HIT율이 올라간다. 30s와 60s의 성능 차이는 크지 않지만, 60s가 miss 88건으로 가장 안정적이다. 관리자 대시보드 성격상 60초 지연은 허용 가능하므로 TTL=60s를 채택한다.
  
 ### 7.3 clientId별 stats 비교
  
@@ -155,19 +155,19 @@ TTL을 늘릴수록 miss가 줄고 HIT율이 올라간다. 30s와 60s의 성능 
 | DB only | 917 | 14.81/s | 3.13s | 4.35s | 0% |
 | Redis cache (60s) | 11,546 | 192.04/s | 58.08ms | 111.09ms | 0% |
  
-clientId별 stats는 글로벌보다 쿼리가 무거워 캐시 효과가 더 극적이다. 평균 응답시간이 **98% 감소**(3.13s → 58ms), RPS가 **13배** 증가했다.
+clientId별 stats는 글로벌보다 쿼리가 무거워 캐시 효과가 더 크다. 평균 응답시간이 98% 감소하고(3.13s → 58ms), RPS가 13배 증가했다.
  
 ---
  
 ## 8. 해석
  
-### 왜 60초인가
+### 8.1 왜 60초인가
  
 - TTL 5s는 miss가 622건으로 잦아 DB 부하 감소 효과가 반감된다.
 - TTL 30s와 60s는 성능 차이가 작지만, 60s가 miss 88건으로 가장 안정적이다.
 - 관리자가 통계를 확인하는 주기는 분 단위 이상이므로, 60초 지연은 운영상 문제가 없다.
  
-### 글로벌 vs clientId별
+### 8.2 글로벌 vs clientId별
  
 글로벌 stats는 단일 쿼리라 DB only에서도 721ms로 견딜 만하지만, clientId별 stats는 3.13s로 캐시 없이는 사실상 운영이 어렵다. 캐시의 가치는 clientId별 조회에서 더 크게 나타난다.
  
