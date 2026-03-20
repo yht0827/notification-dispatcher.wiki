@@ -11,7 +11,7 @@
 | 현재 상태 | DB hard guard + API 레벨 race-friendly idempotency 확보 |
 | 핵심 메커니즘 | DB unique 제약으로 중복 생성 차단 + loser가 기존 groupId를 재조회해 정상 반환 |
 | 검증 범위 | 2-way race부터 50-way race까지 모두 성공, 예외 0, 그룹 1건 수렴 확인 |
-| 전제 조건 | MySQL `REPEATABLE READ` (InnoDB 기본값). loser의 재조회는 winner 커밋 이후 새 트랜잭션에서 실행되므로 가시성 확보됨 |
+| 전제 조건 | MySQL `REPEATABLE READ` (InnoDB 기본값). 가시성은 isolation level이 아니라 loser가 새 트랜잭션에서 재조회하기 때문에 확보된다. |
  
 ## 3. 테스트 환경
  
@@ -108,7 +108,8 @@ try {
 ```
  
 ### 6.4 설계 의도
- 
+
+- 본 구조는 TOCTOU race를 허용하되, DB unique constraint를 최종 보호 장치로 사용한다.
 - Winner가 생성한 그룹을 loser도 공유한다. Loser를 예외로 끝내지 않고 정상 멱등 응답으로 전환한다.
 - Loser는 기존 groupId만 반환하고, notification·outbox 등 하위 리소스 생성은 스킵한다. 동일한 `(clientId, idempotencyKey)`이므로 winner가 이미 생성한 하위 리소스를 중복 생성할 이유가 없다.
  
@@ -116,7 +117,7 @@ try {
  
 `orElseThrow(() -> e)`는 재조회에서 기존 그룹을 찾지 못했을 때 원래 예외를 그대로 던진다.
  
-- **Winner 트랜잭션 미커밋 상태:** 이론적으로는 가능하나, 현재 구조에서 loser가 `DataIntegrityViolationException`을 받는 시점은 winner의 insert가 커밋된 이후다. InnoDB의 unique constraint 검사는 커밋된 row에 대해 동작하므로, 재조회 시점에 winner의 row는 이미 가시적이다.
+- **Winner 트랜잭션 미커밋 상태:** unique constraint 충돌은 insert 시점에서 감지되며, 일반적으로 winner의 row는 재조회 시점에 가시적이다. 단, commit timing에 따라 blocking이 발생할 수 있어 "항상 커밋 이후"로 단정하지 않는다.
 - **Winner 트랜잭션 롤백:** Winner가 insert 후 후속 로직에서 실패하여 롤백되면, unique constraint error 자체가 발생하지 않으므로 이 경로에 도달하지 않는다.
 - **결론:** 정상적인 운영 조건에서 `orElseThrow` 분기에 도달할 가능성은 사실상 없다. 방어 코드로 유지한다.
  
@@ -195,75 +196,3 @@ sequenceDiagram
 | 최종 notification / outbox | 2 / 2 | 2 / 2 |
 | 대량 경쟁 (N=50) | 미검증 | 50 / 0, 그룹 1건 수렴 |
 | 판정 | DB hard guard만 있음 | DB hard guard + race-friendly recovery |
-
-
-
-1. ❗ 가장 중요한 리스크: “double create” 가능성 설명 없음
-
-현재 구조:
-
-lookup → insert → unique constraint → catch → re-read
-
-👉 문제:
-
-lookup → insert 사이에 race 발생 (TOCTOU)
-
-👉 이건 알고 있고 처리도 했는데
-명시적으로 위험을 정의 안 했음
-
-반드시 추가해야 할 한 줄
-본 구조는 TOCTOU race를 허용하되,
-DB unique constraint를 최종 보호 장치로 사용한다.
-
-👉 이거 없으면 설계 의도를 읽는 사람이 직접 추론해야 함
-
-2. ❗ isolation level 설명이 살짝 위험함 (중요)
-
-지금:
-
-REPEATABLE READ에서 loser 재조회는 가시성 확보됨
-
-👉 이거는 “절반만 맞는 설명”
-
-정확히는
-
-같은 트랜잭션 → 안 보임 (RR snapshot)
-
-새 트랜잭션 → 보임
-
-👉 핵심은 isolation이 아니라:
-
-“새 트랜잭션이라서 보인다”
-
-수정 추천
-가시성은 isolation level 때문이 아니라,
-loser가 새 트랜잭션에서 재조회하기 때문에 확보된다.
-
-👉 이거 틀리면 DB 이해도 의심받을 수 있음
-
-3. ❗ unique constraint 타이밍 설명 과신 (위험)
-
-지금:
-
-unique constraint는 커밋된 row 기준
-→ loser 시점엔 이미 visible
-
-👉 이건 약간 위험한 단정
-
-실제로는
-
-InnoDB:
-
-insert 시점에도 충돌 감지 가능
-
-commit timing에 따라 blocking 발생 가능
-
-👉 즉:
-
-항상 “커밋 이후”라고 단정하면 안 됨
-
-안전한 표현
-unique constraint 충돌은 insert 시점에서 감지되며,
-일반적으로 winner의 row는 재조회 시점에 가시적이다.
-
-👉 과한 확정 표현만 피하면 됨
