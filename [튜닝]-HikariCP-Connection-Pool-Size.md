@@ -1,3 +1,5 @@
+# HikariCP Connection Pool Size
+
 ## 1. 목적
  
 HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하며 처리량·지연·DB 부하를 측정하고, 최적 운영값(Knee Point)을 결정한다.
@@ -25,8 +27,8 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
  
 | 항목 | 값 |
 |---|---|
-| Consumer | concurrency=6, prefetch=10 |
-| Outbox | 100건 / 1,000ms |
+| Consumer | concurrency=4, prefetch=10 |
+| Outbox | 200건 / 500ms |
 | Retry | 1회, 0ms |
 | Circuit Breaker | failure-rate=30%, sliding-window=20, open=10s |
 | Rate Limiter | 100,000 req |
@@ -49,8 +51,16 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
 | Sleep | 0.5s |
  
 ---
- 
-## 4. 측정 결과
+
+## 4. 파라미터
+
+| 파라미터 | 의미 |
+|---|---|
+| `maximum-pool-size` | HikariCP가 동시에 맺을 수 있는 DB connection 최대 수. 요청이 이 수를 초과하면 connection을 얻을 때까지 대기(Pending)한다. 너무 작으면 대기가 쌓이고, 너무 크면 DB 서버 thread 자원을 과도하게 점유한다. |
+
+---
+
+## 5. 측정 결과
 <img width="700" height="550" alt="image" src="https://github.com/user-attachments/assets/41cf8a4e-2564-4fe1-a3a2-e5e6862a44b6" />
 
 | Pool Size | RPS | 평균 | p95 | p99 | p99.9 | 실패율 | Pending Max | Threads Connected Max | Work Queue Max |
@@ -63,7 +73,7 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
  
 ---
  
-## 5. 구간별 해석
+## 6. 구간별 해석
 
 ### 10 → 20: 가장 큰 개선 구간
 
@@ -88,6 +98,6 @@ RPS, 평균, p95 모두 유의미한 차이가 없다. Pending도 3 → 1로 미
  
 ---
  
-## 6. 결론
+## 7. 결론
  
 Knee Point는 **Pool Size=30**이다. 이 지점까지 지연과 Pending이 뚜렷하게 개선되며, 이후 구간은 추가 이득 없이 DB 커넥션 자원만 더 점유한다. 현재 운영 기본값 `maximum-pool-size=30`을 유지한다.

@@ -1,3 +1,5 @@
+# GitHub Actions 빌드 및 배포 파이프라인
+
 ## 개요
  
 GitHub Actions를 사용하여 빌드·테스트·배포 파이프라인을 구성했다. CI는 push/PR마다 자동 실행되고, CD는 수동 트리거(workflow_dispatch)로 Docker 이미지를 빌드해 GHCR에 배포한다.

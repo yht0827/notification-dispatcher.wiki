@@ -1,3 +1,5 @@
+# 멱등성 및 Race Condition 검증
+
 ## 1. 개요
  
 동일 `(clientId, idempotencyKey)` 요청이 동시에 진입했을 때, 중복 그룹 생성을 방지하면서도 race loser가 정상 응답을 받을 수 있는지 검증한다. 단순히 DB 제약으로 중복을 막는 것을 넘어, API 레벨에서 양쪽 호출 모두 동일한 `groupId`를 반환하는 race-friendly idempotency까지 확인한다.
@@ -193,3 +195,75 @@ sequenceDiagram
 | 최종 notification / outbox | 2 / 2 | 2 / 2 |
 | 대량 경쟁 (N=50) | 미검증 | 50 / 0, 그룹 1건 수렴 |
 | 판정 | DB hard guard만 있음 | DB hard guard + race-friendly recovery |
+
+
+
+1. ❗ 가장 중요한 리스크: “double create” 가능성 설명 없음
+
+현재 구조:
+
+lookup → insert → unique constraint → catch → re-read
+
+👉 문제:
+
+lookup → insert 사이에 race 발생 (TOCTOU)
+
+👉 이건 알고 있고 처리도 했는데
+명시적으로 위험을 정의 안 했음
+
+반드시 추가해야 할 한 줄
+본 구조는 TOCTOU race를 허용하되,
+DB unique constraint를 최종 보호 장치로 사용한다.
+
+👉 이거 없으면 설계 의도를 읽는 사람이 직접 추론해야 함
+
+2. ❗ isolation level 설명이 살짝 위험함 (중요)
+
+지금:
+
+REPEATABLE READ에서 loser 재조회는 가시성 확보됨
+
+👉 이거는 “절반만 맞는 설명”
+
+정확히는
+
+같은 트랜잭션 → 안 보임 (RR snapshot)
+
+새 트랜잭션 → 보임
+
+👉 핵심은 isolation이 아니라:
+
+“새 트랜잭션이라서 보인다”
+
+수정 추천
+가시성은 isolation level 때문이 아니라,
+loser가 새 트랜잭션에서 재조회하기 때문에 확보된다.
+
+👉 이거 틀리면 DB 이해도 의심받을 수 있음
+
+3. ❗ unique constraint 타이밍 설명 과신 (위험)
+
+지금:
+
+unique constraint는 커밋된 row 기준
+→ loser 시점엔 이미 visible
+
+👉 이건 약간 위험한 단정
+
+실제로는
+
+InnoDB:
+
+insert 시점에도 충돌 감지 가능
+
+commit timing에 따라 blocking 발생 가능
+
+👉 즉:
+
+항상 “커밋 이후”라고 단정하면 안 됨
+
+안전한 표현
+unique constraint 충돌은 insert 시점에서 감지되며,
+일반적으로 winner의 row는 재조회 시점에 가시적이다.
+
+👉 과한 확정 표현만 피하면 됨
