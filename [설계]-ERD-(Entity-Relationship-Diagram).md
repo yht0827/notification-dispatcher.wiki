@@ -124,8 +124,6 @@ erDiagram
 - `notification_group` 1건은 `notification` N건을 가진다. (`group_id` FK)
 - `notification_read_status`는 `notification`에 대한 읽음 상태를 별도 테이블로 관리한다. (1:0..1 관계)
 - `outbox.aggregate_id`는 물리 FK가 아닌 논리 참조로 `notification.id`를 가리킨다.
-- `notification_group(client_id, idempotency_key)` 유니크 인덱스로 멱등 요청을 제어한다.
-- 메인 테이블은 7일 보관 후 archive 테이블로 이관 및 physical delete 처리한다.
 - archive 테이블은 사용자 조회 API 없음. 운영/감사 목적으로만 존재한다.
 
 ---
@@ -138,7 +136,7 @@ erDiagram
 |---|---|---|---|
 | id | BIGINT | PK, AUTO_INCREMENT | 그룹 식별자 |
 | client_id | VARCHAR(255) | NOT NULL | 발송 요청 클라이언트 |
-| idempotency_key | VARCHAR(255) | NULL | 멱등성 키 |
+| idempotency_key | VARCHAR(255) | NULL | 멱등성 키. NULL이면 중복 요청 제어 대상에서 제외된다 |
 | sender | VARCHAR(255) | NOT NULL | 발신자 |
 | title | VARCHAR(255) | NOT NULL | 제목 |
 | content | TEXT | NOT NULL | 본문 |
@@ -152,7 +150,7 @@ erDiagram
 
 인덱스
 
-- `idx_notification_group_client_idempotency_key` (UNIQUE): `(client_id, idempotency_key)`
+- `idx_notification_group_client_idempotency_key` (UNIQUE): `(client_id, idempotency_key)` — MySQL에서 NULL은 UNIQUE 제약 대상이 아니므로 NULL 행 여러 개가 공존 가능
 - `idx_notification_group_client_id`: `(client_id)`
 - `idx_notification_group_group_type`: `(group_type)`
 - `idx_notification_group_client_created`: `(client_id, created_at)` ← 핵심 조회 인덱스
@@ -162,7 +160,7 @@ erDiagram
 | 컬럼명 | 타입 | 제약조건 | 설명 |
 |---|---|---|---|
 | id | BIGINT | PK, AUTO_INCREMENT | 알림 식별자 |
-| group_id | BIGINT | FK(NULL 허용) | 소속 그룹 |
+| group_id | BIGINT | FK(NULL 허용) | 소속 그룹. NULL이면 그룹 없이 단독 생성된 알림 |
 | receiver | VARCHAR(255) | NOT NULL | 수신자 |
 | status | VARCHAR(50) | NOT NULL | `PENDING/SENDING/SENT/FAILED/CANCELED` |
 | sent_at | DATETIME(6) | NULL | 발송 완료 시각 |
@@ -237,4 +235,4 @@ erDiagram
 - 커서 조회 최적화: 그룹 조회는 `id DESC` 및 `cursorId` 조건으로 동작
 - 읽음 상태 분리: `notification_read_status` 별도 테이블 (캐시 설계 고려)
 - 메인 데이터 삭제: archive 배치의 physical delete로 정리 (soft delete 없음)
-- 파티션 관리: 매월 1일 스케줄러(`NotificationArchiveScheduler.managePartitions`) 자동 실행, 오래된 파티션은 `ArchiveStorage.export()` 후 DROP PARTITION으로 삭제
+- 파티션 관리: 매월 1일 스케줄러 자동 실행. 오래된 파티션은 S3 export 후 DROP

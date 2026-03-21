@@ -2,13 +2,13 @@
 
 ## 1. 목적
 
-`outbox.batch-size`와 `outbox.poll-interval-millis`의 운영 기본값을 결정한다. poller 처리량보다 API request path와 DB 자원을 두고 얼마나 경쟁하는지를 봤다.
+`outbox.batch-size`와 `outbox.poll-interval-millis`의 운영 기본값을 결정한다. poller 처리량보다 API 요청 처리와 DB 자원을 두고 얼마나 경쟁하는지를 봤다.
 
 ## 2. 결론
 
 **`outbox.batch-size=200`, `outbox.poll-interval-millis=500`**
 
-- `200/500`이 단독·fan-out 모두에서 baseline(`100/1000`)보다 나았다.
+- `200/500`이 단건·다중 수신 모두에서 baseline(`100/1000`)보다 나았다.
 - 안정성 우선이면 `100/1000`도 된다.
 
 ---
@@ -57,7 +57,7 @@
 | 파라미터 | 의미 |
 |---|---|
 | `outbox.batch-size` | 한 번의 폴링에서 읽는 PENDING row 수. 크면 한 트랜잭션에서 더 많이 처리하지만 DB connection을 오래 점유할 수 있다. |
-| `outbox.poll-interval-millis` | 폴링 주기(ms). 짧을수록 backlog를 빨리 줄이지만 API 트랜잭션과 DB connection을 두고 더 자주 경쟁한다. |
+| `outbox.poll-interval-millis` | 폴링 주기(ms). 짧을수록 큐 적체를 빨리 줄이지만 API 트랜잭션과 DB connection을 두고 더 자주 경쟁한다. |
 
 ---
 
@@ -87,7 +87,7 @@
 
 - `500ms`가 RPS와 평균 모두 가장 좋았다. `200ms`는 p95가 조금 낫지만 RPS와 평균이 밀렸다.
 
-### 5.3 Fan-out 검증
+### 5.3 다중 수신 검증
 
 `receivers=5`, `VU=50`. baseline `100/1000` vs winner `200/500`.
 
@@ -96,7 +96,7 @@
 | Baseline (`100/1000`) | `71.75/s` | `192.09ms` | `450.36ms` | `1315.87ms` |
 | Winner (`200/500`) | `72.84/s` | `180.43ms` | `402.06ms` | `1316.91ms` |
 
-- fan-out이 섞여도 `200/500`이 평균과 p95 모두 baseline보다 나았다. API path 잠식 없이 처리량이 유지됐다.
+- 수신자가 여러 명인 경우에도 `200/500`이 평균과 p95 모두 baseline보다 나았다. API path 잠식 없이 처리량이 유지됐다.
 
 ---
 

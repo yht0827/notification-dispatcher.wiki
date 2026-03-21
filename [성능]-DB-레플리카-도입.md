@@ -87,7 +87,7 @@ VU=50, 60s, Sleep=0.2s. 조회 비중: groups 50% / receiver 35% / unread 15%.
 | 단일 DB | 10,186 | 114.14/s | 93.17ms | 264.76ms | 0.01% | +85,883 | +157 |
 | Master-Replica | 9,215 | 152.80/s | 124.55ms | 323.17ms | 0.00% | +212 | +78,250 |
 
-Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간은 단일 DB가 더 낮았는데, 이는 네트워크 홉이 하나 늘어난 영향이다. read-heavy에서 레플리카의 역할은 latency 개선보다 Master read offload다.
+Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간은 단일 DB가 더 낮았는데, 이는 네트워크 홉이 하나 늘어난 영향이다. read-heavy에서 레플리카의 역할은 응답 지연 개선보다 Master 읽기 부하 분산이다.
 
 ### 6.2 Mixed 워크로드
 
@@ -110,7 +110,7 @@ read-heavy에서는 레플리카가 Master의 읽기 부하를 흡수하지만, 
 
 ### 7.2 고부하 구간 한계
 
-read-heavy와 일반 mixed에서는 Replica의 offload 가치가 충분하다. 다만 VU=100+ mixed처럼 write pressure가 커지는 구간에서는 Replica만으로 해결되지 않으며, write path 별도 튜닝(커넥션 풀, Outbox 폴링 등)이 필요하다. 현재 결론은 라우팅 유지 + 고부하 write path 별도 튜닝이다.
+read-heavy와 일반 mixed에서는 Replica의 부하 분산 효과가 충분하다. 다만 VU=100+ mixed처럼 쓰기 부하가 커지는 구간에서는 Replica만으로 해결되지 않으며, 쓰기 경로 별도 튜닝(커넥션 풀, Outbox 폴링 등)이 필요하다. 현재 결론은 라우팅 유지 + 고부하 쓰기 경로 별도 튜닝이다.
 
 ### 7.3 캐시 대신 Replica를 선택한 이유
 

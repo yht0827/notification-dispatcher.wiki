@@ -82,7 +82,7 @@ HikariCP `maximum-pool-size`를 10 → 20 → 30 → 50 → 80으로 변경하�
 
 RPS가 82 → 89로 상승하고, Pending이 16 → 3으로 급감했다. Pool=10에서는 커넥션 부족으로 대기가 빈번하게 발생하고 있었다.
  
-### 20 → 30: Tail Latency 안정화
+### 20 → 30: 응답 지연 안정화
  
 <img width="600" height="150" alt="스크린샷 2026-03-17 12 07 17" src="https://github.com/user-attachments/assets/477845ea-5f49-43ca-85b3-630f15eac114" />
 <img width="600" height="150" alt="스크린샷 2026-03-17 12 07 26" src="https://github.com/user-attachments/assets/2c466f40-30b6-4cd3-8f48-82362565cdef" />

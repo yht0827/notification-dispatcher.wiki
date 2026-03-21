@@ -13,7 +13,7 @@ RateLimiter, Retry, Circuit Breaker, Feign Timeout의 운영 기본값을 결정
 | Circuit Breaker | failure-rate=50%, sliding-window=20, open=10s |
 | Feign Timeout | connect=1,000ms, read=5,000ms |
 
-async 구조에서는 API 수락과 외부 발송이 분리되어 있어 HTTP 실패율만으로는 후보 간 차이가 드러나지 않는다(모두 201). 최종 SENT 수와 queue 잔량(`work / wait / sending`)으로 후보를 평가했다.
+async 구조에서는 API 수락과 외부 발송이 분리되어 있어 HTTP 실패율만으로는 후보 간 차이가 드러나지 않는다(모두 201). 최종 SENT 수와 큐 잔량(`work / wait / sending`)으로 후보를 평가했다.
 
 기준 프로파일: single consumer, concurrency=4, prefetch=10, HikariCP=30
 
@@ -76,7 +76,7 @@ async 구조에서는 API 수락과 외부 발송이 분리되어 있어 HTTP �
 | 파라미터 | 의미 |
 |---|---|
 | `connect-timeout` | TCP 연결 수립 타임아웃(ms). 이 시간 안에 연결이 안 되면 예외를 던진다. |
-| `read-timeout` | 연결 후 응답 대기 타임아웃(ms). 이 시간 안에 응답이 없으면 예외를 던진다. 길수록 thread와 connection을 오래 점유한다. |
+| `read-timeout` | 연결 후 응답 대기 타임아웃(ms). 이 시간 안에 응답이 없으면 예외를 던진다. 길수록 스레드와 커넥션을 오래 점유한다. |
 
 ---
 
@@ -86,7 +86,7 @@ async 구조에서는 API 수락과 외부 발송이 분리되어 있어 HTTP �
 
 `VU=50`, `60s`, `mock 5xx 10%, fixed 100ms`. 나머지는 고정(Retry=1, CB=50, Feign 1s/5s, outbox=200/500).
 
-| 후보 | 평균 | p95 | RPS | DB 상태 (`SENT/SENDING/outbox`) | Queue (`work/wait/dlq`) |
+| 후보 | 평균 | p95 | RPS | DB 상태 (`SENT / SENDING / Outbox 잔량`) | 큐 잔량 (`work / wait / dlq`) |
 |---|---:|---:|---:|---|---|
 | RL-60 | `85.45ms` | `190.56ms` | `52.25/s` | `2362 / 34 / 0` | `4939 / 95 / 0` |
 | RL-120 | `76.65ms` | `166.57ms` | `53.94/s` | `2435 / 35 / 0` | `1662 / 85 / 0` |
@@ -108,7 +108,7 @@ retry를 늘릴수록 완료(SENT) 수가 줄었다. 재처리 메시지가 cons
 
 ### 5.3 Circuit Breaker
 
-`2,000 notifications`, `RL=60`, `Retry=1`, `mock 5xx 50%, fixed 100ms`.
+`2,000 notifications`, `RL=60`, `Retry=1`, `mock 5xx 50%, fixed 100ms`. CB 임계값 차이를 드러내기 위해 5xx 비율을 50%로 상향했다.
 
 | 후보 | 평균 | p95 | RPS | 최종 SENT | work / wait / sending | 결론 |
 |---|---:|---:|---:|---:|---|---|

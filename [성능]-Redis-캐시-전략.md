@@ -81,38 +81,7 @@ cache:
 | `AdminStatsChangedEvent` | 관리자 통계 변경 이벤트 |
 | `AdminStatsCacheEvictionListener` | `AFTER_COMMIT` 시점에 `evictAll()` 실행 |
  
-### 5.3 코드
- 
-```java
-// CachedAdminNotificationStatsService
-if (!cacheProperties.enabled()) {
-    return NotificationStatsResult.from(statsRepository.countByStatus());
-}
-return cache.get(RedisStatsCache.allKey(),
-    () -> NotificationStatsResult.from(statsRepository.countByStatus()));
-```
- 
-```java
-// RedisStatsCache — hit/miss 처리
-NotificationStatsResult cached =
-    (NotificationStatsResult) objectRedisTemplate.opsForValue().get(redisKey);
-if (cached != null) {
-    return cached;
-}
-NotificationStatsResult result = loader.get();
-objectRedisTemplate.opsForValue().set(
-    redisKey, result, cacheProperties.resolveTtlSeconds(), TimeUnit.SECONDS);
-return result;
-```
- 
-```java
-// AdminStatsCacheEvictionListener — 쓰기 후 캐시 무효화
-@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-public void onAdminStatsChanged(AdminStatsChangedEvent event) {
-    cache.evictAll();
-}
-```
- 
+
 ---
  
 ## 6. 테스트 환경
