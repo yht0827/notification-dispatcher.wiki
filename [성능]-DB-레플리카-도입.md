@@ -24,7 +24,7 @@ Spring의 `AbstractRoutingDataSource`를 사용하여 트랜잭션의 `readOnly`
 @Override
 protected Object determineCurrentLookupKey() {
     return TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-        ? "slave"
+        ? "replica"
         : "master";
 }
 ```
