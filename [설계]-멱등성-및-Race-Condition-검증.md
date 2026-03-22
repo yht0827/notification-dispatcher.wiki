@@ -27,7 +27,7 @@
  
 동일 `(clientId, idempotencyKey)` 요청 2개를 동시에 진입시켜, 둘 다 lookup을 통과한 뒤 생성 단계에서 경쟁시킨다.
  
-`CountDownLatch`로 두 스레드가 동시에 출발하도록 보장한다. 각 스레드는 독립된 트랜잭션으로 진입하고, lookup을 통과한 시점부터 insert 단계에서 경쟁이 발생한다. "lookup은 둘 다 통과, insert는 하나만 성공"하는 race condition을 재현한다.
+`CountDownLatch`로 두 스레드의 시작 시점을 동기화한다. 각 스레드는 독립된 트랜잭션으로 진입하고, lookup 단계에서의 경쟁은 OS 스케줄링에 의존한다. "lookup은 둘 다 통과, insert는 하나만 성공"하는 race condition을 재현한다.
  
 ---
  
@@ -73,7 +73,7 @@ sequenceDiagram
 | 최종 notification_group | 1 |
 | 최종 notification / outbox | 2 / 2 |
  
-**해석:** DB 유니크 인덱스 덕분에 중복 그룹 생성 자체는 막혔다. 하지만 race loser는 기존 그룹을 재조회하지 못하고 예외로 종료한다. DB hard guard는 있으나 API 레벨 replay 친화성은 부족한 상태다.
+**해석:** DB 유니크 인덱스 덕분에 중복 그룹 생성 자체는 막혔다. 하지만 race loser는 기존 그룹을 재조회하지 못하고 예외로 종료한다. DB hard guard는 있으나 API 레벨 idempotency 응답은 보장되지 않는 상태다.
  
 ---
  
@@ -92,7 +92,7 @@ Loser의 원래 트랜잭션은 `DataIntegrityViolationException` 발생 시점�
  
 ```java
 // 1. 먼저 기존 그룹 조회 (일반적인 멱등 처리)
-Optional existing = findExistingResult(clientId, idempotencyKey);
+Optional<NotificationGroupResponse> existing = findExistingResult(clientId, idempotencyKey);
 if (existing.isPresent()) {
     return existing.get();
 }
@@ -117,9 +117,9 @@ try {
  
 `orElseThrow(() -> e)`는 재조회에서 기존 그룹을 찾지 못했을 때 원래 예외를 그대로 던진다.
  
-- **Winner 트랜잭션 미커밋 상태:** unique constraint 충돌은 insert 시점에서 감지되며, 일반적으로 winner의 row는 재조회 시점에 가시적이다. 단, commit timing에 따라 blocking이 발생할 수 있어 "항상 커밋 이후"로 단정하지 않는다.
+- **Winner 트랜잭션 미커밋 상태:** MySQL InnoDB에서 loser의 insert는 winner의 insert intention lock과 충돌해 대기(block)한다. Winner가 commit한 시점에 InnoDB가 duplicate를 감지하고 loser에게 에러를 반환한다. 즉, loser가 `DataIntegrityViolationException`을 받는 시점은 winner의 commit 이후이므로, 재조회 시 winner의 row는 항상 가시적이다.
 - **Winner 트랜잭션 롤백:** Winner가 insert 후 후속 로직에서 실패하여 롤백되면, unique constraint error 자체가 발생하지 않으므로 이 경로에 도달하지 않는다.
-- **결론:** 정상적인 운영 조건에서 `orElseThrow` 분기에 도달할 가능성은 사실상 없다. 방어 코드로 유지한다.
+- **결론:** `orElseThrow` 분기에 도달하는 것은 사실상 불가능하다. Winner commit 이후에만 loser가 에러를 받으므로, 재조회는 항상 성공한다. 방어 코드로만 유지한다.
  
 ---
  
@@ -182,7 +182,7 @@ sequenceDiagram
 | 20 | 20 / 0 | 모두 동일 | 1 | 2 / 2 |
 | 50 | 50 / 0 | 모두 동일 | 1 | 2 / 2 |
  
-**해석:** 2-way race뿐 아니라 50-way 고경쟁에서도 결과가 1개의 그룹으로 수렴한다. notification/outbox가 모든 케이스에서 2/2인 이유는 winner만 하위 리소스를 생성하고, loser들은 기존 groupId를 반환만 하기 때문이다 (6.3절 참조).
+**해석:** 2-way race뿐 아니라 50-way 고경쟁에서도 결과가 1개의 그룹으로 수렴한다. notification/outbox가 모든 케이스에서 2/2인 이유는 winner만 하위 리소스를 생성하고, loser들은 기존 groupId를 반환만 하기 때문이다 (6.4절 설계 의도 참조).
  
 ---
  
