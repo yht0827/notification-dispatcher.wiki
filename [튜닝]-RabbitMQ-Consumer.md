@@ -1,4 +1,4 @@
-
+# RabbitMQ Consumer 파라미터 튜닝
 > **결론: `concurrency=4` + `prefetch=10`**
 >
 > ```yaml
