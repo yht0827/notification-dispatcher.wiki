@@ -1,12 +1,8 @@
 # DB 레플리카 도입
 
-## 1. 목적
-
 단일 MySQL에서 읽기/쓰기가 경합한다. Master-Replica로 분리해 읽기를 Replica로 내리고, Master를 쓰기에 집중시킨다.
 
-## 2. 결론
-
-Master-Replica 구조를 도입한다.
+## 결론
 
 - read-heavy에서는 Master의 `Com_select`가 85,883 → 212로 99.8% 감소하며, 읽기 부하가 Replica로 완전히 이동했다.
 - mixed 워크로드에서는 평균 204ms → 163ms, p95 773ms → 474ms로 39% 개선되었다.
@@ -14,9 +10,9 @@ Master-Replica 구조를 도입한다.
 
 ---
 
-## 3. 구조 설명
+## 구조
 
-### 3.1 라우팅 방식
+### 라우팅 방식
 
 Spring의 `AbstractRoutingDataSource`를 사용하여 트랜잭션의 `readOnly` 속성에 따라 DataSource를 분기한다. `LazyConnectionDataSourceProxy`로 트랜잭션 시작 후 실제 커넥션을 선택한다.
 
@@ -29,43 +25,26 @@ protected Object determineCurrentLookupKey() {
 }
 ```
 
-| 설정값 | 동작 |
-|---|---|
-| `routing.enabled=false` | 단일 DB (모든 쿼리가 Master로) |
-| `routing.enabled=true` | readOnly=true → Replica, 나머지 → Master |
+### 라우팅 결정 기준
 
-### 3.2 API별 라우팅 매핑
-
-| 경로 | 라우팅 | 사유 |
+| 쿼리 유형 | 라우팅 | 사유 |
 |---|---|---|
-| `POST /notifications` | Master | write 경로 |
-| `PATCH /notifications/{id}/read` | Master | 상태 변경 write |
-| `PATCH /notifications/groups/{groupId}/read` | Master | 상태 변경 write |
-| `GET /notifications/groups` | Replica | `NotificationQueryService` readOnly |
-| `GET /notifications/groups/{groupId}` | Replica | readOnly |
-| `GET /notifications/groups/{groupId}/detail` | Replica | readOnly |
-| `GET /notifications/receiver` | Replica | readOnly |
-| `GET /notifications/{id}` | Replica | readOnly |
-| `GET /notifications/unread-count` | Replica | readOnly (write 직후 최신성 필요 시 Master 승격 가능) |
-| 관리자 stats (cache miss) | Replica | `AdminNotificationStatsService` readOnly |
-| 관리자 stats (cache hit) | Redis | DB 미조회 |
-| idempotency lookup | Master | stale read 방지, 강한 일관성 필요 |
+| INSERT / UPDATE | Master | 쓰기 |
+| 일반 조회 (목록, 상세, 통계) | Replica | 읽기 부하 분산 |
+| idempotency lookup | Master | write 직후 강한 일관성 필요 |
+| read-after-write 민감 조회 | Master | 복제 지연으로 stale read 방지 |
 
----
-
-## 4. 비교 대상
+### 비교 대상
 
 | 항목 | 단일 DB | Master-Replica |
 |---|---|---|
-| 읽기 경로 | Master | Replica |
-| 쓰기 경로 | Master | Master |
-| 읽기/쓰기 경합 | 동일 인스턴스에서 경합 | 분리되어 경합 감소 |
-| 장애 영향 | DB 다운 시 전체 불가 | Master 다운 시 쓰기 불가, Replica로 읽기 유지 |
+| 읽기/쓰기 경합 | 동일 인스턴스 경합 | 분리되어 경합 감소 |
+| 장애 영향 | DB 다운 시 전체 불가 | Master 다운 시 읽기는 Replica 유지 |
 | 복잡도 | 낮음 | 라우팅 설정 + 복제 지연 관리 필요 |
 
 ---
 
-## 5. 테스트 환경
+## 테스트 환경
 
 | 항목 | 값 |
 |---|---|
@@ -76,59 +55,42 @@ protected Object determineCurrentLookupKey() {
 
 ---
 
-## 6. 측정 결과
+## 측정 결과
 
-### 6.1 Read-Heavy 워크로드
+### Read-Heavy 워크로드
 
 VU=50, 60s, Sleep=0.2s. 조회 비중: groups 50% / receiver 35% / unread 15%.
 
-| 구성 | http_reqs | RPS | 평균 | p95 | 실패율 | Master Com_select Δ | Replica Com_select Δ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 단일 DB | 10,186 | 114.14/s | 93.17ms | 264.76ms | 0.01% | +85,883 | +157 |
-| Master-Replica | 9,215 | 152.80/s | 124.55ms | 323.17ms | 0.00% | +212 | +78,250 |
+| 구성 | RPS | 평균 | p95 | Master Com_select Δ | Replica Com_select Δ |
+|---|---:|---:|---:|---:|---:|
+| 단일 DB | 114.14/s | 93ms | 264ms | +85,883 | +157 |
+| Master-Replica | 152.80/s | 124ms | 323ms | +212 | +78,250 |
 
-Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간은 단일 DB가 더 낮았는데, 이는 네트워크 홉이 하나 늘어난 영향이다. read-heavy에서 레플리카의 역할은 응답 지연 개선보다 Master 읽기 부하 분산이다.
+Master의 `Com_select`가 85,883 → 212로 급감했다. 평균 응답시간이 소폭 증가한 것은 네트워크 홉이 하나 늘어난 영향이다. read-heavy에서 Replica의 역할은 응답 지연 개선보다 **Master 읽기 부하 분산**이다.
 
-### 6.2 Mixed 워크로드
+### Mixed 워크로드
 
 VU=50, 60s, Sleep=0.2s. read 70% / write 30%, write receivers=1.
 
-| 구성 | http_reqs | RPS | 평균 | p95 | 실패율 | Master Com_select Δ | Replica Com_select Δ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 단일 DB | 7,394 | 122.69/s | 204.87ms | 773.47ms | 0.00% | +52,962 | +97 |
-| Master-Replica | 8,230 | 136.57/s | 163.57ms | 474.82ms | 0.00% | +10,378 | +49,117 |
+| 구성 | RPS | 평균 | p95 | Master Com_select Δ | Replica Com_select Δ |
+|---|---:|---:|---:|---:|---:|
+| 단일 DB | 122.69/s | 204ms | 773ms | +52,962 | +97 |
+| Master-Replica | 136.57/s | 163ms | 474ms | +10,378 | +49,117 |
 
-쓰기가 섞이자 레플리카의 효과가 뚜렷해졌다. 단일 DB에서는 읽기와 쓰기가 같은 인스턴스에서 경합하면서 p95가 773ms까지 올라갔지만, Master-Replica에서는 읽기가 분리되면서 p95가 474ms로 개선되었다. Master의 Com_select도 52,962 → 10,378로 줄어 쓰기 트랜잭션의 경합이 감소했다.
-
----
-
-## 7. 해석
-
-### 7.1 Read-Heavy vs Mixed
-
-read-heavy에서는 레플리카가 Master의 읽기 부하를 흡수하지만, 응답시간 자체는 단일 DB와 비슷하거나 약간 느리다. 반면 mixed 워크로드에서는 읽기/쓰기 경합이 해소되면서 평균, p95, RPS 모두 개선되었다. 실제 운영은 mixed에 가까우므로 레플리카의 이점은 mixed에서 나타난다.
-
-### 7.2 고부하 구간 한계
-
-read-heavy와 일반 mixed에서는 Replica의 부하 분산 효과가 충분하다. 다만 VU=100+ mixed처럼 쓰기 부하가 커지는 구간에서는 Replica만으로 해결되지 않으며, 쓰기 경로 별도 튜닝(커넥션 풀, Outbox 폴링 등)이 필요하다. 현재 결론은 라우팅 유지 + 고부하 쓰기 경로 별도 튜닝이다.
-
-### 7.3 캐시 대신 Replica를 선택한 이유
-
-일반 사용자 조회(그룹 목록, 알림 상세, unread-count 등)는 요청마다 파라미터가 다르다(cursor, groupId, receiverId 등). 캐시 키가 분산되어 HIT율이 낮고, 캐시 도입 대비 효과가 미미하다. 관리자 stats처럼 동일 요청이 반복되는 구조가 아니므로, 사용자 읽기 경로는 캐시보다 Replica로 부하를 분산하는 것이 더 적합하다. 캐시가 맞는 곳(관리자 통계)에는 Redis 캐시를, 캐시가 안 맞는 곳(사용자 조회)에는 Replica를 선택한 구조다.
+쓰기가 섞이자 Replica의 효과가 뚜렷해졌다. 단일 DB에서 읽기와 쓰기가 경합하며 p95가 773ms까지 올라갔지만, Master-Replica에서 읽기가 분리되면서 474ms로 개선됐다.
 
 ---
 
-## 8. 최종 설정
+## 해석
 
-```yaml
-datasource:
-  routing:
-    enabled: true
-```
+**Read-Heavy vs Mixed**
 
-| 쿼리 유형 | 라우팅 | 사유 |
-|---|---|---|
-| INSERT / UPDATE | Master | 쓰기는 Master만 가능 |
-| 일반 조회 (목록, 통계) | Replica | 읽기 부하 분산 |
-| idempotency lookup | Master | write 직후 read 정합성 필요 |
-| read-after-write 민감 조회 | Master | 복제 지연으로 인한 stale read 방지 |
+read-heavy에서는 응답시간보다 Master 부하 분산이 효과다. 실제 운영은 mixed에 가깝기 때문에 Replica의 이점은 mixed 워크로드에서 나타난다.
+
+**고부하 구간 한계**
+
+VU=100+ mixed처럼 쓰기 부하가 커지는 구간에서는 Replica만으로 해결되지 않는다. 커넥션 풀, Outbox 폴링 등 쓰기 경로 별도 튜닝이 필요하다.
+
+**캐시 대신 Replica를 선택한 이유**
+
+사용자 조회(그룹 목록, 알림 상세 등)는 요청마다 cursor, groupId, receiverId 등 파라미터가 달라 캐시 HIT율이 낮다. 동일 요청이 반복되는 관리자 통계는 Redis 캐시를, 파라미터가 분산되는 사용자 조회는 Replica를 선택했다.
