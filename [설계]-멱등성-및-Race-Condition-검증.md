@@ -55,19 +55,25 @@ sequenceDiagram
 
 ```java
 // 1. 기존 그룹 조회
-Optional<NotificationGroupResponse> existing = findExistingResult(clientId, idempotencyKey);
+Optional<NotificationCommandResult> existing = findExistingResult(clientId, idempotencyKey);
 if (existing.isPresent()) return existing.get();
 
 // 2. 없으면 생성 시도
 try {
-    return writeTransactionTemplate.execute(status -> createAndPublish(command, idempotencyKey));
+    return notificationWriteExecutor.createAndPublish(command, idempotencyKey);
 } catch (DataIntegrityViolationException e) {
-    // 3. unique constraint 충돌 → 승자가 만든 그룹을 재조회해 반환
-    return findExistingResult(clientId, idempotencyKey).orElseThrow(() -> e);
+    // 3. unique constraint 충돌 → REQUIRES_NEW 트랜잭션에서 재조회
+    return recoverExistingResult(clientId, idempotencyKey).orElseThrow(() -> e);
 }
 ```
 
-`DataIntegrityViolationException` 발생 시 패자의 트랜잭션은 롤백 상태로 마킹된다. 같은 트랜잭션 안에서 재조회하면 `TransactionSystemException`이 발생하므로, `writeTransactionTemplate`으로 새 트랜잭션을 열어야 승자가 커밋한 row를 읽을 수 있다.
+```java
+// REQUIRES_NEW: 완전히 새 트랜잭션을 열어 재조회
+@Transactional(propagation = Propagation.REQUIRES_NEW)
+public Optional<NotificationCommandResult> findExistingResultAfterCollision(...) { ... }
+```
+
+`DataIntegrityViolationException` 발생 시 패자의 트랜잭션은 rollback-only 상태로 마킹된다. 같은 트랜잭션 안에서 재조회하면 `TransactionSystemException`이 발생하므로, `REQUIRES_NEW`로 새 트랜잭션을 열어야 승자가 커밋한 row를 읽을 수 있다.
 
 DB 유니크 제약을 최종 보호 장치로 사용하고, 경쟁 패자를 예외로 끝내지 않고 정상 멱등 응답으로 전환하는 것이 설계 의도다.
 
