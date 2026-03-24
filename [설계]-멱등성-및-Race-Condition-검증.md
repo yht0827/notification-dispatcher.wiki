@@ -1,6 +1,6 @@
 # 멱등성 및 동시 중복 요청 검증
 
-동일 `(clientId, idempotencyKey)` 요청이 동시에 진입했을 때, 중복 그룹 생성을 방지하면서 두 호출 모두 동일한 `groupId`를 정상 반환하는지 검증한다. 두 요청이 동시에 "그룹 없음"을 확인하고 생성을 시도하면, DB 유니크 제약으로 하나만 성공하지만 실패한 쪽도 예외 없이 기존 그룹을 반환해야 한다.
+동일 `(clientId, idempotencyKey)` 요청이 동시에 진입하면, 두 요청이 모두 "그룹 없음"을 확인하고 생성을 시도한다. DB 유니크 제약으로 하나만 성공하지만, 실패한 쪽도 예외 없이 동일한 `groupId`를 반환해야 한다.
 
 ## 결론
 
@@ -62,22 +62,23 @@ if (existing.isPresent()) return existing.get();
 try {
     return writeTransactionTemplate.execute(status -> createAndPublish(command, idempotencyKey));
 } catch (DataIntegrityViolationException e) {
-    // 3. unique constraint 충돌 → 경쟁 승자가 만든 그룹을 재조회해 반환
+    // 3. unique constraint 충돌 → 승자가 만든 그룹을 재조회해 반환
     return findExistingResult(clientId, idempotencyKey).orElseThrow(() -> e);
 }
 ```
 
-**왜 새 트랜잭션에서 재조회하는가**
+`DataIntegrityViolationException` 발생 시 패자의 트랜잭션은 롤백 상태로 마킹된다. 같은 트랜잭션 안에서 재조회하면 `TransactionSystemException`이 발생하므로, `writeTransactionTemplate`으로 새 트랜잭션을 열어야 승자가 커밋한 row를 읽을 수 있다.
 
-`DataIntegrityViolationException` 발생 시점에 패자의 트랜잭션은 롤백 상태로 마킹된다. 같은 트랜잭션에서 재조회하면 `TransactionSystemException`이 발생하므로, `writeTransactionTemplate`으로 새 트랜잭션을 열어야 승자가 커밋한 row를 읽을 수 있다.
-
-**설계 의도**
-
-- DB 유니크 제약을 최종 보호 장치로 사용하고, 경쟁 패자를 예외로 끝내지 않고 정상 멱등 응답으로 전환한다.
-- 경쟁 패자는 기존 `groupId`만 반환하고, 하위 리소스 생성은 스킵한다. 승자가 이미 생성했으므로 중복 생성할 이유가 없다.
+DB 유니크 제약을 최종 보호 장치로 사용하고, 경쟁 패자를 예외로 끝내지 않고 정상 멱등 응답으로 전환하는 것이 설계 의도다.
 
 ---
 
-## 확장 검증
+## 확장 검증 결과
 
-**대량 경쟁 (N=10 / 20 / 50)**: 모든 케이스에서 성공/예외 = N/0, `notification_group` 1건 수렴, `notification/outbox` = 2/2 유지.
+동일 요청 N개를 동시에 보내는 경우.
+
+| N | 성공 / 예외 | notification_group | notification / outbox |
+|---|---:|---:|---:|
+| 10 | 10 / 0 | 1 | 2 / 2 |
+| 20 | 20 / 0 | 1 | 2 / 2 |
+| 50 | 50 / 0 | 1 | 2 / 2 |
