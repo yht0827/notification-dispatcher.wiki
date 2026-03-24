@@ -12,14 +12,41 @@
  
 ## 1. 테스트 환경
  
+### 1.1 인프라
+
 | 항목 | 값 |
 |---|---|
 | 인스턴스 | AWS `c6i.large` EC2 |
-| Outbox | 200건 / 500ms |
-| Retry | 1회, 0ms delay |
-| Mock | ALWAYS_SUCCESS, fixed 100ms latency |
-| VU | 50 / Warm-up 20s / Measurement 60s |
- 
+| 실행 구성 | app + MySQL + Redis + RabbitMQ + mock |
+| 아키텍처 | async, single consumer |
+
+### 1.2 애플리케이션 설정
+
+| 항목 | 값 |
+|---|---|
+| Consumer | `concurrency=4`, `prefetch=10` |
+| Hikari | `maximum-pool-size=30` |
+| Retry | `1회, 0ms` |
+| Circuit Breaker | `failure-rate=50%, sliding-window=20, open=10s` |
+| Rate Limiter | `60 req/s` |
+| Feign Timeout | `connect=1000ms`, `read=5000ms` |
+
+### 1.3 Mock 설정
+
+| 항목 | 값 |
+|---|---|
+| 응답 모드 | ALWAYS_SUCCESS |
+| 지연 | fixed 100ms |
+| 실패 / Rate Limit | off / off |
+
+### 1.4 워크로드
+
+| 항목 | 값 |
+|---|---|
+| VU | 50 |
+| Warm-up / Measurement | 20s / 60s |
+| 초기화 | 매 실행 전 WORK·WAIT·DLQ purge + outbox·notification·notification_group truncate |
+
 ---
  
 ## 2. 파라미터 정의
