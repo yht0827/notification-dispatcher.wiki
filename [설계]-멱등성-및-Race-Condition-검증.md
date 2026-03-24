@@ -4,6 +4,8 @@
 
 ## 결론
 
+보정 전: `DataIntegrityViolationException`을 그대로 전파. 보정 후: 예외를 잡고 기존 그룹을 재조회해 정상 반환.
+
 | 항목 | 보정 전 | 보정 후 |
 |---|---|---|
 | 동시 요청 결과 | 성공 1, 예외 1 | 성공 2, 예외 0 |
@@ -39,7 +41,7 @@ sequenceDiagram
     Note over B: rollback-only 상태
     Note over B,DB: REQUIRES_NEW 트랜잭션에서 재조회
 
-    B->>DB: re-read by same key
+    B->>DB: 기존 그룹 재조회
     DB-->>B: existing groupId
 
     A-->>A: success(groupId)
@@ -72,6 +74,10 @@ public Optional<NotificationCommandResult> findExistingResultAfterCollision(...)
 **왜 `REQUIRES_NEW`인가**
 
 `DataIntegrityViolationException` 발생 시점에 패자의 트랜잭션은 rollback-only로 마킹된다. 같은 트랜잭션에서 재조회하면 `TransactionSystemException`이 발생하므로, `REQUIRES_NEW`로 완전히 새 트랜잭션을 열어야 승자가 커밋한 row를 읽을 수 있다.
+
+**왜 DB 유니크 제약을 최종 보호 장치로 쓰는가**
+
+애플리케이션 레벨에서 "조회 후 없으면 생성" 패턴은 동시 요청에서 TOCTOU(Time-of-Check-Time-of-Use) 문제를 피할 수 없다. DB 유니크 제약은 트랜잭션 커밋 시점에 원자적으로 중복을 차단하므로, 분산 환경에서도 단 하나의 그룹 생성을 보장하는 유일한 수단이다. 애플리케이션 락(Redis 등)을 추가하면 복잡도만 높아지고 DB 제약이 있는 한 중복 생성은 어차피 불가능하다.
 
 ---
 
