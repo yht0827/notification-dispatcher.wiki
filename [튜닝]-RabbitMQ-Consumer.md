@@ -23,7 +23,9 @@
 ---
  
 ## 2. 파라미터 정의
- 
+<img width="760" height="298" alt="image" src="https://github.com/user-attachments/assets/2baa1f3c-cf16-408e-9197-640eaa2d1df9" />
+
+
 | 파라미터 | 의미 |
 |---|---|
 | `concurrency` | 동시에 메시지를 소비하는 consumer thread 수. 높을수록 병렬 처리량이 늘지만 HikariCP pool 경쟁도 커진다. |
