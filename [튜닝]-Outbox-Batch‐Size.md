@@ -53,6 +53,8 @@
 ---
 
 ## 4. 파라미터
+<img width="747" height="273" alt="image" src="https://github.com/user-attachments/assets/9743cad8-a16a-474d-b300-57482f863f0a" />
+
 
 | 파라미터 | 의미 |
 |---|---|
