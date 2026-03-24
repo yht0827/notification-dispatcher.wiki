@@ -15,19 +15,8 @@
 ## 처리 흐름
 
 ### 전체 흐름
+![제목 없음-2025-08-02-1546 excalidraw](https://github.com/user-attachments/assets/6c90b3bb-3171-49b7-b604-f4ceaef51233)
 
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f0f4ff", "primaryBorderColor": "#4a6cf7", "primaryTextColor": "#1a1a2e", "lineColor": "#6b7280", "fontSize": "14px"}}}%%
-flowchart TD
-    A[요청 수신] --> B{idempotencyKey\nnull / blank?}
-    B -- "Yes\n멱등성 미적용" --> C[그룹 생성 → 새 groupId 반환]
-    B -- No --> D{기존 그룹 조회\nclientId + idempotencyKey}
-    D -- 있음 --> E[기존 groupId 반환]
-    D -- 없음 --> F[그룹 생성 시도]
-    F -- 성공 --> G[새 groupId 반환]
-    F -- "DataIntegrityViolationException\nunique constraint 충돌" --> H["REQUIRES_NEW 트랜잭션으로 재조회"]
-    H --> I[기존 groupId 반환]
-```
 
 ### Race Condition 시나리오
 
