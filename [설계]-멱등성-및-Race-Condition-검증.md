@@ -2,29 +2,6 @@
 
 동일 `(clientId, idempotencyKey)` 요청이 중복으로 들어오면 새 그룹을 만들지 않고 기존 `groupId`를 반환한다. 요청이 동시에 진입하는 Race Condition에서도 예외 없이 동일한 `groupId`를 반환해야 한다.
 
-## 멱등성 키 구조
-
-클라이언트가 요청 시 `idempotencyKey`를 직접 전달한다. 서버는 `(clientId, idempotencyKey)` 조합에 DB 유니크 제약을 걸어 중복 생성을 막는다.
-
-```sql
--- notification_group 테이블
-idempotency_key VARCHAR(255) NULL
-
-CREATE UNIQUE INDEX idx_notification_group_client_idempotency_key
-    ON notification_group (client_id, idempotency_key);
-```
-
-| 상황 | 동작 |
-|---|---|
-| `idempotencyKey` 있음 | 동일 키로 재요청 시 기존 `groupId` 반환 |
-| `idempotencyKey` 없음 (null/blank) | 멱등성 미적용 — 항상 새 그룹 생성 |
-
-`null`이 여러 개여도 유니크 제약이 충돌하지 않는 이유는 MySQL이 UNIQUE INDEX에서 NULL을 서로 다른 값으로 취급하기 때문이다.
-
-서버에서는 전달받은 키를 `trim()` 처리하고 blank면 `null`로 정규화한 뒤 저장한다.
-
----
-
 ## 결론
 
 | 항목 | 보정 전 | 보정 후 |
@@ -42,12 +19,14 @@ CREATE UNIQUE INDEX idx_notification_group_client_idempotency_key
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f0f4ff", "primaryBorderColor": "#4a6cf7", "primaryTextColor": "#1a1a2e", "lineColor": "#6b7280", "fontSize": "14px"}}}%%
 flowchart TD
-    A[요청 수신] --> B{기존 그룹 조회}
-    B -- 있음 --> C[기존 groupId 반환]
-    B -- 없음 --> D[그룹 생성 시도]
-    D -- 성공 --> E[새 groupId 반환]
-    D -- "DataIntegrityViolationException\n(unique constraint 충돌)" --> F["REQUIRES_NEW 트랜잭션으로 재조회"]
-    F --> G[기존 groupId 반환]
+    A[요청 수신] --> B{idempotencyKey\nnull / blank?}
+    B -- "Yes\n멱등성 미적용" --> C[그룹 생성 → 새 groupId 반환]
+    B -- No --> D{기존 그룹 조회\nclientId + idempotencyKey}
+    D -- 있음 --> E[기존 groupId 반환]
+    D -- 없음 --> F[그룹 생성 시도]
+    F -- 성공 --> G[새 groupId 반환]
+    F -- "DataIntegrityViolationException\nunique constraint 충돌" --> H["REQUIRES_NEW 트랜잭션으로 재조회"]
+    H --> I[기존 groupId 반환]
 ```
 
 ### Race Condition 시나리오
