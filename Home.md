@@ -89,6 +89,7 @@ Client -> API Server -> DB(Notification + Outbox) -> RabbitMQ -> Consumer -> Ext
 | --- | --- |
 | [테스트 전략 및 커버리지][test] | 모듈별 테스트 구성과 JaCoCo 기준 |
 | [GitHub Actions 빌드 및 배포 파이프라인][cicd] | CI/CD 구성 |
+| [트래픽 폭증 및 장애 복구 시나리오][traffic-recovery] | 트래픽 증가, 외부 API 장애, Consumer 장애 대응 흐름 |
 | [장애 대응 런북][runbook] | Outbox, WAIT, DLQ, Redis Lock, Archive 운영 대응 |
 
 ## 문서 사용 기준
@@ -121,4 +122,5 @@ Client -> API Server -> DB(Notification + Outbox) -> RabbitMQ -> Consumer -> Ext
 [grafana]: https://github.com/yht0827/notification-dispatcher/wiki/%5B%EA%B0%80%EC%9D%B4%EB%93%9C%5D-Grafana-%EB%8C%80%EC%8B%9C%EB%B3%B4%EB%93%9C-%EA%B5%AC%EC%84%B1
 [test]: https://github.com/yht0827/notification-dispatcher/wiki/%5B%ED%85%8C%EC%8A%A4%ED%8A%B8%5D-%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5-%EB%B0%8F-%EC%BB%A4%EB%B2%84%EB%A6%AC%EC%A7%80
 [cicd]: https://github.com/yht0827/notification-dispatcher/wiki/%5B%EB%B0%B0%ED%8F%AC%5D-GitHub-Actions-%EB%B9%8C%EB%93%9C-%EB%B0%8F-%EB%B0%B0%ED%8F%AC-%ED%8C%8C%EC%9D%B4%ED%94%84%EB%9D%BC%EC%9D%B8
+[traffic-recovery]: https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%9A%B4%EC%98%81%5D-%ED%8A%B8%EB%9E%98%ED%94%BD-%ED%8F%AD%EC%A6%9D-%EB%B0%8F-%EC%9E%A5%EC%95%A0-%EB%B3%B5%EA%B5%AC-%EC%8B%9C%EB%82%98%EB%A6%AC%EC%98%A4
 [runbook]: https://github.com/yht0827/notification-dispatcher/wiki/%5B%EC%9A%B4%EC%98%81%5D-%EC%9E%A5%EC%95%A0-%EB%8C%80%EC%9D%91-%EB%9F%B0%EB%B6%81
