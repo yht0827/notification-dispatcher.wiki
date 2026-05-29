@@ -65,11 +65,7 @@
 
 ### 시스템 아키텍처
 
-![시스템 아키텍처](https://github.com/user-attachments/assets/d99325d2-77d7-4f59-9027-0aecbf125407)
-
-### 비동기 발송 파이프라인
-
-![비동기 발송 파이프라인](https://github.com/user-attachments/assets/71f86aa4-65ba-48b5-9f4d-fff42b2fa5f1)
+![시스템 아키텍처](https://github.com/user-attachments/assets/09634669-b278-4d23-af7d-5725a0924d66)
 
 ### 구현 목적
 
