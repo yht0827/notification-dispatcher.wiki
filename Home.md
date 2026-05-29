@@ -4,6 +4,18 @@
 
 이 Wiki는 README에 담기 어려운 설계 판단, 성능 측정, 튜닝 근거, 테스트 전략을 정리합니다.
 
+## 기술 스택
+
+| 영역 | 기술 |
+| --- | --- |
+| Language / Framework | Java 21, Spring Boot |
+| Persistence | MySQL, JPA |
+| Messaging / Lock | RabbitMQ, Redis |
+| Reliability | Resilience4j, Transactional Outbox |
+| Test / Load Test | JUnit 5, Mockito, Testcontainers, k6 |
+| Observability | Prometheus, Grafana |
+| Infra / CI | Docker, GitHub Actions |
+
 ## 먼저 볼 문서
 
 처음 보는 경우 아래 순서로 보면 전체 흐름을 가장 빠르게 파악할 수 있습니다.
