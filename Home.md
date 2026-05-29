@@ -1,4 +1,4 @@
-# Notification Dispatcher Wiki
+# Wiki
 
 알림 발송 요청을 접수한 뒤 Outbox와 RabbitMQ 기반 비동기 파이프라인으로 외부 채널(SMS, Email, Kakao)에 전달하는 Spring Boot 프로젝트입니다.
 
